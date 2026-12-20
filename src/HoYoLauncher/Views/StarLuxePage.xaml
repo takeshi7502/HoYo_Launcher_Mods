@@ -1,0 +1,165 @@
+﻿<Page
+    x:Class="HoYoLauncherModsWinUI.Views.StarLuxePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:HoYoLauncherModsWinUI.Controls"
+    xmlns:beh="using:HoYoLauncherModsWinUI.Behaviors"
+    Background="Transparent">
+
+    <!--
+        TAB STARLUXE — cùng bố cục thẻ kính với tab Khởi chạy: một thẻ đầu trang,
+        rồi lưới thẻ cho preset / trạng thái / preset import.
+    -->
+    <ScrollViewer Padding="18,4,14,12" VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+        <Grid RowSpacing="12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- ───── ĐẦU TRANG ───── -->
+            <controls:GlassCard Grid.Row="0" Padding="18,14">
+                <StackPanel Spacing="4">
+                    <TextBlock Style="{StaticResource LgPageTitle}"
+                               Text="{StaticResource '🎨 StarLuxe — ReShade chạy cùng launcher'}" />
+                    <TextBlock Style="{StaticResource LgPageSub}"
+                               Text="{StaticResource 'Bấm “Bắt Đầu Game” là launcher tự đồng bộ đường dẫn game, tự tiêm ReShade64.dll và (nếu bật) tự áp preset đang chọn vào ReShade.ini của game.'}" />
+                </StackPanel>
+            </controls:GlassCard>
+
+            <!-- ───── CỔNG TÀI NGUYÊN (chưa cài) ───── -->
+            <controls:GlassCard Grid.Row="1" x:Name="ResourceGate"
+                                Padding="18,16" Visibility="Collapsed">
+                <StackPanel Spacing="10" MaxWidth="680" HorizontalAlignment="Left">
+                    <TextBlock Style="{StaticResource LgCardTitle}"
+                               TextWrapping="Wrap"
+                               Text="{StaticResource '⚠️ Bạn cần tải thêm tài nguyên để sử dụng tính năng này'}" />
+                    <TextBlock Style="{StaticResource LgSub}"
+                               Text="{StaticResource 'Thư mục tài nguyên «System\\StarLuxe» chưa có trong bản cài này (bản đóng gói launcher không kèm theo để giảm dung lượng). Bấm nút bên dưới: launcher tự tải gói «StarLuxe.zip» từ GitHub, giải nén vào thư mục System rồi TỰ ĐỘNG KHỞI ĐỘNG LẠI launcher để áp dụng. Khi không cần nữa, nút “Gỡ tài nguyên StarLuxe” chuyển nó vào Thùng rác của launcher — khôi phục được từ tab Thùng rác.'}" />
+                    <Button x:Name="DownloadResourceButton"
+                            Style="{StaticResource LgPrimaryButton}"
+                            HorizontalAlignment="Left"
+                            Content="{StaticResource '⬇️ Tải tài nguyên StarLuxe (từ GitHub)'}"
+                            Click="DownloadResourceButton_Click" />
+                    <ProgressBar x:Name="ResourceProgressBar" Minimum="0" Maximum="100" Value="0"
+                                 Visibility="Collapsed" />
+                    <TextBlock x:Name="ResourceProgressText" Style="{StaticResource LgHint}"
+                               Visibility="Collapsed" />
+                </StackPanel>
+            </controls:GlassCard>
+
+            <!-- ───── NỘI DUNG CHÍNH ───── -->
+            <StackPanel Grid.Row="2" x:Name="MainContent" Spacing="12" Visibility="Visible">
+
+                <!-- Khởi chạy -->
+                <controls:GlassCard Padding="18,14">
+                    <StackPanel Spacing="10">
+                        <Grid>
+                            <TextBlock Text="{StaticResource 'KHỞI CHẠY'}"
+                                       Style="{StaticResource LgSectionLabel}"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Text="ReShade · StarLuxe"
+                                       Style="{StaticResource LgCaption}"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+                        <CheckBox x:Name="AutoInjectCheck" beh:HoverPress.Enabled="True"
+                                  Content="{StaticResource '⚡ Tự động tiêm ReShade StarLuxe khi Bắt Đầu Game'}"
+                                  Checked="AutoInjectCheck_Changed" Unchecked="AutoInjectCheck_Changed" />
+                        <CheckBox x:Name="ApplyPresetCheck" beh:HoverPress.Enabled="True"
+                                  Content="{StaticResource '🎨 Áp preset đang chọn vào ReShade.ini của game (giá trị gốc được giữ — tắt là phục hồi lại)'}"
+                                  Checked="ApplyPresetCheck_Changed" Unchecked="ApplyPresetCheck_Changed" />
+                        <Border Style="{StaticResource LgDivider}" Margin="0,4" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Style="{StaticResource LgPillButton}"
+                                    Content="{StaticResource '🔄 Đồng bộ đường dẫn game'}" Click="SyncGamePathButton_Click" />
+                            <Button Style="{StaticResource LgPillButton}"
+                                    Content="{StaticResource '🚀 Mở app StarLuxe'}" Click="OpenAppButton_Click" />
+                            <Button Style="{StaticResource LgPillButton}"
+                                    Content="{StaticResource '📁 Mở thư mục StarLuxe'}" Click="OpenFolderButton_Click" />
+                            <Button x:Name="UninstallResourceButton"
+                                    Style="{StaticResource LgDangerButton}"
+                                    Content="{StaticResource '🗑️ Gỡ tài nguyên StarLuxe'}" Click="UninstallResourceButton_Click" />
+                        </StackPanel>
+                    </StackPanel>
+                </controls:GlassCard>
+
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Cột trái: preset gốc + trạng thái -->
+                    <StackPanel Grid.Column="0" Spacing="12" VerticalAlignment="Top">
+                        <controls:GlassCard Padding="18,14">
+                            <StackPanel Spacing="8">
+                                <Grid>
+                                    <TextBlock Text="{StaticResource '⭐ PRESET GỐC (STARLUXE)'}"
+                                               Style="{StaticResource LgSectionLabel}"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Text="GitHub"
+                                               Style="{StaticResource LgCaption}"
+                                               HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                </Grid>
+                                <TextBlock Style="{StaticResource LgHint}"
+                                           Text="{StaticResource 'Chạm tên gói = chọn — gói chưa có sẽ tự tải từ GitHub của StarLuxe. Gói gốc không thể xóa.'}" />
+                                <TextBlock x:Name="PresetProgressText" Style="{StaticResource LgHint}"
+                                           Visibility="Collapsed" />
+                                <ItemsControl x:Name="PresetList">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Spacing="4" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                                <Button x:Name="DownloadAllButton" Style="{StaticResource LgPillButton}"
+                                        HorizontalAlignment="Left"
+                                        Content="{StaticResource '⬇️ Tải MỌI gói còn thiếu'}" Click="DownloadAllButton_Click" />
+                            </StackPanel>
+                        </controls:GlassCard>
+
+                        <controls:GlassCard Padding="18,14">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="{StaticResource 'TRẠNG THÁI'}"
+                                           Style="{StaticResource LgSectionLabel}" />
+                                <TextBlock x:Name="StatusText" FontSize="12"
+                                           Foreground="{ThemeResource LgInk2Brush}"
+                                           TextWrapping="Wrap" FontFamily="Consolas" />
+                            </StackPanel>
+                        </controls:GlassCard>
+                    </StackPanel>
+
+                    <!-- Cột phải: preset import -->
+                    <controls:GlassCard Grid.Column="1" Padding="18,14" VerticalAlignment="Top">
+                        <StackPanel Spacing="8">
+                            <Grid>
+                                <TextBlock Text="{StaticResource '📥 PRESET IMPORT (TÙY CHỈNH)'}"
+                                           Style="{StaticResource LgSectionLabel}"
+                                           VerticalAlignment="Center" />
+                                <TextBlock Text="{StaticResource 'chỉ thêm, không ghi đè'}"
+                                           Style="{StaticResource LgCaption}"
+                                           HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            </Grid>
+                            <TextBlock Style="{StaticResource LgHint}"
+                                       Text="{StaticResource 'Chạm tên = chọn/áp như gói thường. 🗑️ = chuyển vào Thùng rác của launcher (tab Thùng rác — khôi phục được). Import chỉ THÊM, không ghi đè gì — preset gốc StarLuxe không bị ảnh hưởng.'}" />
+                            <ItemsControl x:Name="ImportedPresetList">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="4" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <TextBlock x:Name="ImportedEmptyText" Style="{StaticResource LgHint}"
+                                       Text="{StaticResource 'Chưa có preset import nào — bấm nút bên dưới rồi chọn thư mục gói cấu hình (vd “Dodo shader”).'}" />
+                            <Button x:Name="ImportButton" Style="{StaticResource LgPillButton}"
+                                    HorizontalAlignment="Left"
+                                    Content="{StaticResource 'Import cấu hình tùy chỉnh'}" Click="ImportButton_Click" />
+                        </StackPanel>
+                    </controls:GlassCard>
+                </Grid>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</Page>

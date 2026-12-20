@@ -1,0 +1,113 @@
+﻿<Page xmlns:beh="using:HoYoLauncherModsWinUI.Behaviors"
+    x:Class="HoYoLauncherModsWinUI.Views.PluginsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:HoYoLauncherModsWinUI.Controls"
+    Background="Transparent">
+
+    <!--
+        ════════════════════════════════════════════════════════════════════════
+        TAB PLUGIN — cùng bố cục với tab Khởi chạy / Hệ Thống:
+        một thẻ kính "đầu trang" (tiêu đề + nút nhập) rồi một thẻ kính lớn chứa
+        danh sách plugin. Không còn tấm nền đục AppGlassBrush lồng bên trong tấm
+        kính của MainWindow.
+        ════════════════════════════════════════════════════════════════════════
+    -->
+    <Grid Padding="18,4,14,12" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <controls:GlassCard Grid.Row="0" Padding="18,14">
+            <Grid ColumnSpacing="14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource LgPageTitle}"
+                               Text="{StaticResource '🧩 PLUGIN'}" />
+                    <TextBlock Style="{StaticResource LgPageSub}"
+                               Text="{StaticResource 'Mở rộng launcher — nhập .zip rồi bật/tắt ngay tại đây'}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10"
+                            VerticalAlignment="Center">
+                    <ProgressRing x:Name="BusyRing" IsActive="False" Width="20" Height="20" />
+                    <Button x:Name="ImportButton"
+                            Style="{StaticResource LgPrimaryButton}"
+                            Content="{StaticResource '＋ Nhập plugin (.zip)'}"
+                            Click="ImportButton_Click" />
+                </StackPanel>
+            </Grid>
+        </controls:GlassCard>
+
+        <controls:GlassCard Grid.Row="1" Padding="14,12,14,10">
+            <Grid RowSpacing="8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <TextBlock x:Name="StatusBlock" Grid.Row="0"
+                           Style="{StaticResource LgHint}" />
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl x:Name="PluginList" Margin="0,0,4,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource LgTile}"
+                                        Padding="14,11" Margin="0,0,0,8">
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel Grid.Column="0" Spacing="2">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14"
+                                                           Foreground="{ThemeResource LgInkBrush}" />
+                                                <TextBlock Text="{Binding Version}" FontSize="11"
+                                                           Foreground="{ThemeResource LgInk3Brush}"
+                                                           VerticalAlignment="Center" />
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Description}" FontSize="12"
+                                                       Foreground="{ThemeResource LgInk2Brush}"
+                                                       TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Author}" FontSize="11"
+                                                       Foreground="{ThemeResource LgInk3Brush}" />
+                                            <TextBlock Text="{Binding ErrorText}" FontSize="11"
+                                                       Foreground="{ThemeResource LgDangerBrush}"
+                                                       TextWrapping="Wrap" />
+                                        </StackPanel>
+
+                                        <TextBlock Grid.Column="1" Text="{Binding StatusText}"
+                                                   Style="{StaticResource LgCaption}"
+                                                   VerticalAlignment="Center" Margin="10,0" />
+
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8"
+                                                    VerticalAlignment="Center">
+                                            <ToggleSwitch IsOn="{Binding IsEnabled, Mode=TwoWay}"
+                                                          Toggled="PluginToggle_Toggled" Tag="{Binding}"
+                                                          OnContent="" OffContent="" MinWidth="0" />
+                                            <Button Style="{StaticResource LgDangerButton}"
+                                                    Width="34" Height="34" Padding="0"
+                                                    Content="🗑️" FontSize="13"
+                                                    ToolTipService.ToolTip="{StaticResource 'Xoá plugin'}"
+                                                    Click="DeletePlugin_Click" Tag="{Binding}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+        </controls:GlassCard>
+    </Grid>
+</Page>

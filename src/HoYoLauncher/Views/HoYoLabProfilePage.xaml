@@ -1,0 +1,166 @@
+<Page
+    x:Class="HoYoLauncherModsWinUI.Views.HoYoLabProfilePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:HoYoLauncherModsWinUI.Controls"
+    xmlns:beh="using:HoYoLauncherModsWinUI.Behaviors"
+    Background="Transparent">
+
+    <!--
+        TAB ADMIN / HOYOLAB — thẻ kính đầu trang (hồ sơ + thanh tài khoản) rồi
+        lưới thẻ: hoạt động cộng đồng / tài khoản game / điểm danh / thông tin.
+    -->
+    <ScrollViewer Padding="18,4,14,12" VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+        <Grid ColumnSpacing="12" RowSpacing="12" MaxWidth="1600" HorizontalAlignment="Stretch">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.35*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- ───── HỒ SƠ ───── -->
+            <controls:GlassCard Grid.Row="0" Grid.ColumnSpan="2" Padding="20,18">
+                <StackPanel Spacing="14">
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Width="84" Height="84" CornerRadius="42"
+                                Background="{ThemeResource LgAccentGradBrush}">
+                            <Grid>
+                                <Image x:Name="AvatarImage" Stretch="UniformToFill" Visibility="Collapsed" />
+                                <FontIcon x:Name="AvatarFallback" Glyph="&#xE77B;" FontSize="32"
+                                          Foreground="{ThemeResource LgInkBrush}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+
+                        <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                            <TextBlock x:Name="NameText" Text="{StaticResource 'Đang tải...'}"
+                                       FontSize="22" FontWeight="Bold"
+                                       Foreground="{ThemeResource LgInkBrush}"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="BioText" Text="" Style="{StaticResource LgSub}" />
+                            <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,4,0,0">
+                                <TextBlock x:Name="GenderText" Style="{StaticResource LgCaption}" />
+                                <TextBlock x:Name="UidText" Style="{StaticResource LgCaption}" />
+                                <TextBlock x:Name="EmailText" Style="{StaticResource LgCaption}" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" Spacing="6" VerticalAlignment="Center">
+                            <Button x:Name="RefreshButton" Style="{StaticResource LgPillButton}"
+                                    Content="{StaticResource '🔄 Làm mới'}" Click="RefreshButton_Click" />
+                            <TextBlock x:Name="LastRefreshText" Style="{StaticResource LgCaption}"
+                                       HorizontalAlignment="Right" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Style="{StaticResource LgPanel}">
+                        <StackPanel Spacing="8">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="AccountsHeaderText"
+                                           Style="{StaticResource LgSectionLabel}"
+                                           VerticalAlignment="Center" />
+                                <Button x:Name="AddAccountButton" Grid.Column="1"
+                                        Style="{StaticResource LgGhostButton}"
+                                        FontSize="12" Padding="10,4"
+                                        Click="AddAccountButton_Click" />
+                            </Grid>
+                            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                                          HorizontalScrollMode="Auto" VerticalScrollMode="Disabled">
+                                <StackPanel x:Name="AccountBarPanel" Orientation="Horizontal" Spacing="8" />
+                            </ScrollViewer>
+                            <TextBlock x:Name="AccountBarHintText" Style="{StaticResource LgHint}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </controls:GlassCard>
+
+            <!-- ───── CHƯA ĐĂNG NHẬP ───── -->
+            <controls:GlassCard x:Name="NotLoggedInCard" Grid.Row="1" Grid.ColumnSpan="2"
+                                Visibility="Collapsed" Padding="20,18">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="{StaticResource '🔒 Chưa đăng nhập HoYoLAB'}"
+                               Style="{StaticResource LgCardTitle}" />
+                    <TextBlock Style="{StaticResource LgSub}"
+                               Text="{StaticResource 'Tab này cần cookie đăng nhập HoYoLAB (ltoken + ltuid). Mở thẻ ĐIỂM DANH HOYOLAB ở tab Khởi chạy để đăng nhập, rồi quay lại đây bấm 🔄 Làm mới.'}" />
+                </StackPanel>
+            </controls:GlassCard>
+
+            <!-- ───── CỘT TRÁI ───── -->
+            <StackPanel Grid.Row="1" Grid.Column="0" Spacing="12">
+                <controls:GlassCard x:Name="StatsCard" Padding="18,16">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="{StaticResource 'HOẠT ĐỘNG CỘNG ĐỒNG'}"
+                                   Style="{StaticResource LgSectionLabel}" />
+                        <Grid x:Name="StatsGrid" ColumnSpacing="8" />
+                    </StackPanel>
+                </controls:GlassCard>
+
+                <controls:GlassCard x:Name="GamesCard" Padding="18,16">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="{StaticResource 'TÀI KHOẢN GAME ĐÃ LIÊN KẾT'}"
+                                   Style="{StaticResource LgSectionLabel}" />
+                        <StackPanel x:Name="GamesPanel" Spacing="10" />
+                    </StackPanel>
+                </controls:GlassCard>
+            </StackPanel>
+
+            <!-- ───── CỘT PHẢI ───── -->
+            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="12">
+                <controls:GlassCard x:Name="CheckInCard" Padding="18,16">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{StaticResource 'TRẠNG THÁI ĐIỂM DANH HOYOLAB'}"
+                                   Style="{StaticResource LgSectionLabel}" />
+                        <TextBlock x:Name="CheckInTodayText" Text="—" FontSize="17" FontWeight="Bold"
+                                   Foreground="{ThemeResource LgInkBrush}" />
+                        <TextBlock x:Name="CheckInTotalText" Style="{StaticResource LgSub}" />
+                        <TextBlock x:Name="CheckInRewardText" Style="{StaticResource LgSub}" />
+                        <Border Style="{StaticResource LgDivider}" Margin="0,2" />
+                        <TextBlock x:Name="CheckInLastText" Style="{StaticResource LgHint}" />
+                        <TextBlock x:Name="CheckInNextText" Style="{StaticResource LgHint}" />
+                    </StackPanel>
+                </controls:GlassCard>
+
+                <controls:GlassCard x:Name="AccountCard" Padding="18,16">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{StaticResource 'THÔNG TIN TÀI KHOẢN'}"
+                                   Style="{StaticResource LgSectionLabel}" />
+                        <TextBlock x:Name="AccountLine1" Style="{StaticResource LgSub}" />
+                        <TextBlock x:Name="AccountLine2" Style="{StaticResource LgSub}" />
+                        <TextBlock x:Name="AccountLine3" Style="{StaticResource LgSub}" />
+                        <TextBlock x:Name="AccountSummary" Style="{StaticResource LgHint}" />
+                    </StackPanel>
+                </controls:GlassCard>
+
+                <controls:GlassCard x:Name="CycleCard" Padding="18,16">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{StaticResource 'CẬP NHẬT TỰ ĐỘNG'}"
+                                   Style="{StaticResource LgSectionLabel}" />
+                        <TextBlock x:Name="CycleIntervalText" Style="{StaticResource LgSub}" />
+                        <TextBlock x:Name="CycleNextText" Style="{StaticResource LgSub}" />
+                        <TextBlock x:Name="CycleCookieText" Style="{StaticResource LgSub}" />
+                        <TextBlock Style="{StaticResource LgHint}"
+                                   Text="{StaticResource 'Tab chỉ tự gọi API khi dữ liệu đã quá chu kỳ trên hoặc khi bấm 🔄 Làm mới — quay lại tab sẽ KHÔNG gọi API nữa. Đổi chu kỳ trong Cài đặt → Tùy Chọn Nhà Phát Triển.'}" />
+                    </StackPanel>
+                </controls:GlassCard>
+            </StackPanel>
+
+            <TextBlock x:Name="StatusText" Grid.Row="2" Grid.ColumnSpan="2"
+                       Style="{StaticResource LgHint}" />
+        </Grid>
+    </ScrollViewer>
+</Page>

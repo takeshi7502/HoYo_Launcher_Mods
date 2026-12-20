@@ -1,0 +1,377 @@
+<Page
+    x:Class="HoYoLauncherModsWinUI.Views.ModManagementPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:HoYoLauncherModsWinUI.Controls"
+    xmlns:beh="using:HoYoLauncherModsWinUI.Behaviors"
+    xmlns:vm="using:HoYoLauncherModsWinUI.ViewModels"
+    Background="Transparent">
+
+    <!--
+        TAB NHÂN VẬT / VŨ KHÍ / HIỆU ỨNG — hai thẻ kính: cột danh sách mục bên
+        trái, lưới mod của mục đang chọn bên phải (nhận kéo-thả file .zip).
+    -->
+    <Grid Padding="18,4,14,12" ColumnSpacing="12">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="284" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ───── DANH SÁCH MỤC ───── -->
+        <controls:GlassCard Grid.Column="0" Padding="14,12,14,12">
+            <Grid RowSpacing="10">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0">
+                    <TextBlock Text="{StaticResource 'DANH SÁCH'}"
+                               Style="{StaticResource LgSectionLabel}"
+                               VerticalAlignment="Center" />
+                    <TextBlock Text="{x:Bind Vm.CategoryTitle, Mode=OneWay}"
+                               Style="{StaticResource LgCaption}"
+                               HorizontalAlignment="Right" VerticalAlignment="Center" />
+                </Grid>
+
+                <Grid Grid.Row="1" RowSpacing="6">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBox Grid.Row="0" x:Name="EntitySearchBox"
+                             PlaceholderText="{StaticResource '🔍 Tìm kiếm...'}"
+                             Text="{x:Bind Vm.EntitySearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <ComboBox Grid.Row="1" x:Name="EntitySortCombo"
+                              HorizontalAlignment="Stretch" SelectedIndex="0"
+                              SelectionChanged="EntitySortCombo_SelectionChanged">
+                        <ComboBoxItem Content="{StaticResource 'Sắp xếp: Tên (A-Z)'}" Tag="Name" />
+                        <ComboBoxItem Content="{StaticResource 'Sắp xếp: Thay đổi gần nhất'}" Tag="RecentlyModified" />
+                        <ComboBoxItem Content="{StaticResource 'Sắp xếp: Số lượng mod'}" Tag="ModCount" />
+                    </ComboBox>
+                </Grid>
+
+                <GridView Grid.Row="2" x:Name="EntityList"
+                          ItemsSource="{x:Bind Vm.Entities, Mode=OneWay}"
+                          SelectionMode="None" Padding="0,0,0,4">
+                    <GridView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:EntityGroupVm">
+                            <Grid>
+                                <!--
+                                    Quầng sáng quanh thẻ: mục đang chọn thì màu chủ đạo,
+                                    mục đã bật mod thì xanh lá, còn lại thì màu chữ
+                                    (trông như trắng ở theme tối).
+                                -->
+                                <Border Margin="-1" CornerRadius="17"
+                                        Background="{x:Bind CardGlowBrush, Mode=OneWay}"
+                                        Opacity="{x:Bind CardGlowOpacity, Mode=OneWay}"
+                                        IsHitTestVisible="False" />
+                                <Border Width="110" Height="136" Margin="4" CornerRadius="16"
+                                        Background="{ThemeResource LgTileBrush}"
+                                        BorderBrush="{x:Bind CardBorderBrush, Mode=OneWay}"
+                                        BorderThickness="{x:Bind CardBorderThickness, Mode=OneWay}"
+                                        Tapped="EntityCard_Tapped"
+                                        beh:HoverPress.Enabled="True" beh:HoverPress.TargetName="EntityCardContent">
+                                <Border.ContextFlyout>
+                                    <MenuFlyout>
+                                        <MenuFlyoutItem Text="{x:Bind PinMenuText, Mode=OneWay}"
+                                                        Tag="{x:Bind}" Click="EntityPin_Click" />
+                                        <MenuFlyoutItem Text="{StaticResource '🖼️ Đổi icon'}" Tag="{x:Bind}" Click="EntityChangeIcon_Click" />
+                                        <MenuFlyoutItem Text="{StaticResource '✏️ Sửa tên'}" Tag="{x:Bind}" Click="EntityRename_Click" />
+                                        <MenuFlyoutItem Text="{StaticResource '🗑️ Xoá mục này'}" Tag="{x:Bind}" Click="EntityDelete_Click"
+                                                        Foreground="{ThemeResource LgDangerBrush}" />
+                                    </MenuFlyout>
+                                </Border.ContextFlyout>
+                                <ContentControl x:Name="EntityCardContent"
+                                                Style="{StaticResource LgCardContent}">
+                                    <Grid Margin="6">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Border Grid.Row="0" CornerRadius="11"
+                                            Background="{ThemeResource LgFieldBrush}">
+                                        <Grid>
+                                            <Rectangle RadiusX="9" RadiusY="9"
+                                                       Visibility="{x:Bind HasImage, Mode=OneWay}">
+                                                <Rectangle.Fill>
+                                                    <ImageBrush ImageSource="{x:Bind DisplayImage, Mode=OneWay}"
+                                                                Stretch="UniformToFill" />
+                                                </Rectangle.Fill>
+                                            </Rectangle>
+                                            <FontIcon Glyph="&#xE77B;" FontSize="26"
+                                                      Foreground="{ThemeResource LgInk4Brush}"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      Visibility="{x:Bind NoImage, Mode=OneWay}" />
+                                            <TextBlock Text="📌" FontSize="12" Margin="4"
+                                                       HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                       Visibility="{x:Bind IsPinned, Mode=OneWay}" />
+                                            <Border Background="{ThemeResource LgAccentGradBrush}" CornerRadius="9"
+                                                    Padding="6,1" Margin="4"
+                                                    HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                                    Visibility="{x:Bind HasEnabledMods, Mode=OneWay}">
+                                                <TextBlock Text="{x:Bind EnabledCount, Mode=OneWay}"
+                                                           FontSize="10" Foreground="White" />
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+                                    <TextBlock Grid.Row="1" Text="{x:Bind Name}"
+                                               Foreground="{ThemeResource LgInkBrush}" FontSize="12"
+                                               HorizontalAlignment="Center" Margin="0,6,0,0"
+                                               TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                    </Grid>
+                                </ContentControl>
+                                </Border>
+                            </Grid>
+                        </DataTemplate>
+                    </GridView.ItemTemplate>
+                </GridView>
+
+                <!--
+                    Dãy nút dùng WrapPanel thay vì 3 cột "*" cố định. Với cỡ chữ
+                    115% của launcher, "🔄 Làm mới" / "🚫 Tắt hết" không vừa 1/3
+                    cột của thẻ hẹp 284px nên bị cắn chữ ("Làm m…", "Tắt hế…").
+                    WrapPanel đo đúng chiều rộng chữ và tự xuống dòng.
+                -->
+                <StackPanel Grid.Row="3" Margin="0,2,0,0" Spacing="5">
+                    <controls:WrapPanel ItemSpacing="5" LineSpacing="6">
+                        <Button Style="{StaticResource LgPillButton}"
+                                Content="{StaticResource '➕ Thêm'}"
+                                HorizontalContentAlignment="Center"
+                                FontSize="12" Padding="0,8"
+                                Click="AddCharacterButton_Click" />
+                        <Button Style="{StaticResource LgPillButton}"
+                                Content="{StaticResource '🔄 Làm mới'}"
+                                HorizontalContentAlignment="Center"
+                                FontSize="12" Padding="0,8"
+                                Command="{x:Bind Vm.RefreshCommand}" />
+                        <Button Style="{StaticResource LgPillButton}"
+                                Content="{StaticResource '🚫 Tắt hết'}"
+                                HorizontalContentAlignment="Center"
+                                FontSize="12" Padding="0,8"
+                                Command="{x:Bind Vm.DisableAllCommand}" />
+                    </controls:WrapPanel>
+
+                    <Button Style="{StaticResource LgGhostButton}"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            FontSize="12" Padding="0,7"
+                            Content="{StaticResource '⬇️ Tải dữ liệu hiệu ứng mới nhất'}"
+                            Visibility="{x:Bind Vm.IsEffectsCategory}"
+                            IsEnabled="{x:Bind Vm.IsDownloadingEffectsData, Mode=OneWay, Converter={StaticResource NotBool}}"
+                            Click="DownloadEffectsData_Click"
+                            ToolTipService.ToolTip="{StaticResource 'Tải bộ dữ liệu hiệu ứng từ GitHub và ghi đè file trùng tên — dùng khi dữ liệu hỏng hoặc có bản cập nhật'}" />
+
+                    <TextBlock Text="{x:Bind Vm.EffectsDataStatusText, Mode=OneWay}"
+                               Style="{StaticResource LgHint}" />
+                </StackPanel>
+            </Grid>
+        </controls:GlassCard>
+
+        <!-- ───── LƯỚI MOD ───── -->
+        <controls:GlassCard Grid.Column="1"
+                            x:Name="ModListCard"
+                            Padding="16,14,16,14"
+                            AllowDrop="True"
+                            DragEnter="ModListCard_DragEnter"
+                            DragOver="ModListCard_DragOver"
+                            DragLeave="ModListCard_DragLeave"
+                            Drop="ModListCard_Drop">
+            <Grid RowSpacing="8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Hai TextBlock từng nằm chung một ô → có thể đè nhau khi thẻ hẹp.
+                     Tách thành 2 cột và cho phép cắt dấu ba chấm. -->
+                <Grid Grid.Row="0" ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="{StaticResource 'DANH SÁCH MOD'}"
+                               Style="{StaticResource LgSectionLabel}"
+                               VerticalAlignment="Center"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="1" Text="{StaticResource 'Nhấn thẻ để bật/tắt'}"
+                               Style="{StaticResource LgCaption}"
+                               HorizontalAlignment="Right" VerticalAlignment="Center"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                </Grid>
+
+                <!--
+                    Lỗi cũ: cột tên "*" + cột nút "Auto" (StackPanel ngang 4 nút).
+                    Cột Auto luôn đòi trọn bề rộng của mình, nên khi cửa sổ hẹp hoặc
+                    cỡ chữ cố định 115% cột tên bị ép còn ~60 px;
+                    FontScaleService lại bật Wrap → "Columbina" vỡ thành
+                    Colu / mbi / na và nút "Thêm Hàng Loạt Mod" đè lên chữ.
+
+                    Sửa: tên lấy đúng bề ngang tự nhiên (Auto, giới hạn MaxWidth +
+                    ellipsis), phần còn lại (*) cấp cho WrapPanel. Panel nhận bề rộng
+                    HỮU HẠN nên dãy nút tự xuống dòng thay vì nuốt chỗ của tên.
+                    Cửa sổ rộng → vẫn một dòng, nút căn phải như ảnh hướng dẫn.
+                -->
+                <Grid Grid.Row="1" ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" FontSize="19" FontWeight="Bold"
+                               Foreground="{ThemeResource LgInkBrush}"
+                               Text="{x:Bind Vm.SelectedEntity.Name, Mode=OneWay, TargetNullValue='Chọn một mục ở bên trái'}"
+                               VerticalAlignment="Center" MaxWidth="260"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    <controls:WrapPanel Grid.Column="1" ItemSpacing="8" LineSpacing="8"
+                                        HorizontalContentAlignment="Right"
+                                        VerticalAlignment="Center">
+                        <Button Style="{StaticResource LgPillButton}"
+                                Content="{StaticResource '📥 Thêm Hàng Loạt Mod'}"
+                                Visibility="{x:Bind Vm.IsCharactersCategory}"
+                                Click="BulkAddModsButton_Click"
+                                ToolTipService.ToolTip="{StaticResource 'Chọn nhiều file mod cùng lúc — launcher tự đọc file .ini trong từng mod để biết mod thuộc nhân vật nào rồi xếp vào đúng chỗ. Mod từ file nén được đặt theo TÊN FILE NÉN (không phải thư mục giải nén), trùng tên sẽ tự thêm số. Mod không khớp sẽ được hỏi lại.'}" />
+                        <Button Style="{StaticResource LgPrimaryButton}"
+                                Content="{StaticResource '➕ Thêm Mod'}" Click="AddModButton_Click" />
+                        <Button Style="{StaticResource LgPillButton}"
+                                Content="{StaticResource '✏️ Sửa tên'}" Click="RenameSelectedEntity_Click"
+                                ToolTipService.ToolTip="{StaticResource 'Đổi tên mục đang chọn (cả thư mục trên đĩa và dữ liệu launcher)'}" />
+                        <Button Style="{StaticResource LgDangerButton}"
+                                Content="{StaticResource '🗑️ Xóa'}" Click="DeleteSelectedEntity_Click"
+                                ToolTipService.ToolTip="{StaticResource 'Xoá mục đang chọn (mọi mod được chuyển vào Thùng rác)'}" />
+                    </controls:WrapPanel>
+                </Grid>
+
+                <TextBlock Grid.Row="2" Text="{x:Bind Vm.StatusText, Mode=OneWay}"
+                           Style="{StaticResource LgHint}" Margin="0,2,0,4" />
+
+                <GridView Grid.Row="3"
+                          x:Name="ModList"
+                          ItemsSource="{x:Bind Vm.SelectedEntity.Mods, Mode=OneWay}"
+                          SelectionMode="None">
+                    <GridView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ModItemVm">
+                            <Grid>
+                                <!-- Quầng sáng nhẹ quanh thẻ mod đang bật. -->
+                                <Border Margin="1" CornerRadius="19"
+                                        Background="{x:Bind CardGlowBrush, Mode=OneWay}"
+                                        Opacity="{x:Bind CardGlowOpacity, Mode=OneWay}"
+                                        IsHitTestVisible="False" />
+                                <Border Width="182" Height="244" Margin="5" CornerRadius="18"
+                                    Background="{x:Bind CardBackground, Mode=OneWay}"
+                                    BorderBrush="{x:Bind CardBorderBrush, Mode=OneWay}"
+                                    BorderThickness="{x:Bind CardBorderThickness, Mode=OneWay}"
+                                    beh:HoverPress.Enabled="True" beh:HoverPress.TargetName="ModCardContent"
+                                    Tag="{x:Bind}" Tapped="ModCard_Tapped">
+                                <Border.ContextFlyout>
+                                    <MenuFlyout Opening="ModContextFlyout_Opening">
+                                        <MenuFlyoutItem Text="{x:Bind PinMenuText, Mode=OneWay}"
+                                                        Tag="{x:Bind}" Click="ModPin_Click" />
+                                        <MenuFlyoutItem Text="{StaticResource '⌨️ Tra key'}" Tag="{x:Bind}" Click="ModKey_Click" />
+                                        <MenuFlyoutItem Text="{StaticResource '🖼️ Đổi icon'}" Tag="{x:Bind}" Click="ModChangeIcon_Click" />
+                                        <MenuFlyoutItem Text="{StaticResource '📁 Mở folder gốc'}" Tag="{x:Bind}" Click="ModOpenFolder_Click" />
+                                        <MenuFlyoutItem Text="{StaticResource '📤 Chia sẻ mod (zip)'}" Tag="{x:Bind}" Click="ModShare_Click" />
+                                        <MenuFlyoutSubItem Text="{StaticResource '🗂️ Thêm vào nhóm'}" Tag="{x:Bind}" />
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem Text="{StaticResource '🛠️ Sửa lỗi mod'}" Tag="{x:Bind}" Click="ModFix_Click" />
+                                        <MenuFlyoutItem Text="{StaticResource '⚙️ Chạy 57ReleaseVersion'}" Tag="{x:Bind}" Click="ModRunFixerTool_Click" />
+                                        <MenuFlyoutItem Text="{StaticResource '↩️ Khôi phục định dạng gốc'}" Tag="{x:Bind}"
+                                                        Click="ModRestore_Click" IsEnabled="{x:Bind HasFixBackup, Mode=OneWay}" />
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem Text="{StaticResource '🗑️ Xoá mod'}" Tag="{x:Bind}" Click="ModDelete_Click"
+                                                        Foreground="{ThemeResource LgDangerBrush}" />
+                                    </MenuFlyout>
+                                </Border.ContextFlyout>
+
+                                <ContentControl x:Name="ModCardContent"
+                                                Style="{StaticResource LgCardContent}">
+                                    <Grid Margin="9">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <Border Grid.Row="0" CornerRadius="12"
+                                            Background="{ThemeResource LgFieldBrush}">
+                                        <Grid>
+                                            <Image Source="{x:Bind DisplayImage, Mode=OneWay}" Stretch="Uniform"
+                                                   Visibility="{x:Bind HasImage, Mode=OneWay}" />
+                                            <FontIcon Glyph="&#xEB9F;" FontSize="30"
+                                                      Foreground="{ThemeResource LgInk4Brush}"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      Visibility="{x:Bind NoImage, Mode=OneWay}" />
+                                            <TextBlock Text="📌" FontSize="14" Margin="7"
+                                                       HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                       Visibility="{x:Bind IsPinned, Mode=OneWay}" />
+                                            <Button Padding="0" Width="26" Height="26"
+                                                    HorizontalAlignment="Left" VerticalAlignment="Top" Margin="7"
+                                                    CornerRadius="13" Background="#CC0B0E16" BorderThickness="0"
+                                                    Tag="{x:Bind}" Click="ModShare_Click"
+                                                    ToolTipService.ToolTip="{StaticResource 'Đóng gói zip để chia sẻ'}">
+                                                <FontIcon Glyph="&#xE72D;" FontSize="11" Foreground="White"
+                                                          beh:HoverPress.Enabled="True" />
+                                            </Button>
+                                            <Button Padding="0" Width="26" Height="26"
+                                                    HorizontalAlignment="Left" VerticalAlignment="Top" Margin="39,7,0,0"
+                                                    CornerRadius="13" Background="#CC0B0E16" BorderThickness="0"
+                                                    Tag="{x:Bind}" Click="ModKey_Click"
+                                                    ToolTipService.ToolTip="{StaticResource 'Tra &amp; đổi phím tắt (key) của mod'}">
+                                                <TextBlock Text="⌨️" FontSize="10" beh:HoverPress.Enabled="True" />
+                                            </Button>
+                                            <ItemsControl ItemsSource="{x:Bind GroupColorSegments}"
+                                                          VerticalAlignment="Bottom" HorizontalAlignment="Stretch"
+                                                          Visibility="{x:Bind HasGroupColors}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Orientation="Horizontal" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:ColorSegmentVm">
+                                                        <Rectangle Width="{x:Bind Width}" Height="4" Fill="{x:Bind Brush}" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Grid>
+                                    </Border>
+
+                                    <TextBlock Grid.Row="1" Text="{x:Bind Name}"
+                                               Foreground="{ThemeResource LgInkBrush}"
+                                               FontWeight="SemiBold" FontSize="12.5"
+                                               Margin="0,8,0,2"
+                                               TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                    <TextBlock Grid.Row="2" Text="{x:Bind StateText, Mode=OneWay}"
+                                               Foreground="{x:Bind StateTextBrush, Mode=OneWay}" FontSize="11" />
+                                    </Grid>
+                                </ContentControl>
+                                </Border>
+                            </Grid>
+                        </DataTemplate>
+                    </GridView.ItemTemplate>
+                </GridView>
+
+                <Border x:Name="ModDropOverlay"
+                        Grid.RowSpan="4"
+                        Visibility="Collapsed"
+                        IsHitTestVisible="False"
+                        CornerRadius="18"
+                        Background="#3300C853"
+                        BorderBrush="#B300C853"
+                        BorderThickness="2">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+                        <FontIcon Glyph="&#xE896;" FontSize="34" Foreground="#B300C853"
+                                  HorizontalAlignment="Center" />
+                        <TextBlock Text="{StaticResource 'Thả file .zip hoặc thư mục mod vào đây'}"
+                                   FontSize="14" FontWeight="SemiBold" TextAlignment="Center"
+                                   Foreground="{ThemeResource LgInkBrush}" />
+                        <TextBlock Text="{StaticResource 'Thả để thêm mod cho mục đang chọn'}"
+                                   Style="{StaticResource LgCaption}" TextAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </controls:GlassCard>
+    </Grid>
+</Page>

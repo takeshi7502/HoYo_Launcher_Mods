@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>HoYoLauncherShareDrag</RootNamespace>
+    <AssemblyName>ShareDragHelper</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <OutputPath>$(MSBuildProjectDirectory)\bin\</OutputPath>
+    <OutDir>..\HoYoLauncher\bin\</OutDir>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AssemblyTitle>ShareDragHelper</AssemblyTitle>
+    <Product>HoYo Launcher Mods</Product>
+    <Description>Cua so keo-tha file chia se mod (chay o muc quyen thuong)</Description>
+    <ApplicationIcon>..\HoYoLauncher\Assets\AppIcon.ico</ApplicationIcon>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+</Project>

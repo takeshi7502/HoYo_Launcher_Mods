@@ -1,0 +1,76 @@
+<Window
+    x:Class="HoYoLauncherModsWinUI.Views.HoYoLabLoginWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:beh="using:HoYoLauncherModsWinUI.Behaviors">
+    <Grid x:Name="RootGrid" Background="{ThemeResource AppWindowBgBrush}" Padding="16" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Spacing="4">
+            <TextBlock Text="{StaticResource '🔐 Đăng nhập HoYoLAB'}" FontSize="18" FontWeight="SemiBold"
+                       Foreground="{ThemeResource AppTextPrimaryBrush}" />
+            <TextBlock Text="{StaticResource 'Đăng nhập trong khung bên dưới — launcher tự lấy cookie, không cần vào DevTools. Cookie chỉ dùng để điểm danh, không lưu mật khẩu.'}"
+                       FontSize="11" TextWrapping="Wrap"
+                       Foreground="{ThemeResource AppTextSecondaryBrush}" />
+        </StackPanel>
+        <TextBlock x:Name="StatusText" Grid.Row="1" FontSize="11" TextWrapping="Wrap"
+                   Foreground="{ThemeResource AppTextTertiaryBrush}"
+                   Text="{StaticResource 'Đang mở trang đăng nhập...'}" />
+        <Grid Grid.Row="2" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="GrabButton" Grid.Column="0" beh:HoverPress.Enabled="True"
+                    Click="GrabCookie_Click" HorizontalAlignment="Stretch"
+                    Content="{StaticResource '✅ Lấy cookie &amp; đăng nhập'}"
+                    FontSize="12" Padding="14,9" CornerRadius="10"
+                    Background="{ThemeResource AppAccentSoftBrush}"
+                    BorderBrush="{ThemeResource AppAccentBrush}" BorderThickness="1"
+                    Foreground="{ThemeResource AppTextPrimaryBrush}" />
+            <Button Grid.Column="1" beh:HoverPress.Enabled="True" Click="Manual_Click"
+                    Content="{StaticResource 'Dán cookie thủ công'}"
+                    FontSize="12" Padding="12,9" CornerRadius="10"
+                    Background="{ThemeResource AppFieldBrush}"
+                    BorderBrush="{ThemeResource AppGlassBorderBrush}" BorderThickness="1"
+                    Foreground="{ThemeResource AppTextPrimaryBrush}" />
+            <Button Grid.Column="2" beh:HoverPress.Enabled="True" Click="SignOut_Click"
+                    Content="{StaticResource 'Đăng xuất'}"
+                    FontSize="12" Padding="12,9" CornerRadius="10"
+                    Background="{ThemeResource AppFieldBrush}"
+                    BorderBrush="{ThemeResource AppGlassBorderBrush}" BorderThickness="1"
+                    Foreground="{ThemeResource AppTextPrimaryBrush}" />
+            <Button Grid.Column="3" beh:HoverPress.Enabled="True" Click="Close_Click"
+                    Content="{StaticResource '✕ Đóng'}"
+                    FontSize="12" Padding="12,9" CornerRadius="10"
+                    Background="{ThemeResource AppFieldBrush}"
+                    BorderBrush="{ThemeResource AppGlassBorderBrush}" BorderThickness="1"
+                    Foreground="{ThemeResource AppTextPrimaryBrush}" />
+        </Grid>
+        <StackPanel x:Name="ManualPanel" Grid.Row="3" Spacing="8" Visibility="Collapsed">
+            <TextBlock x:Name="ManualHint" FontSize="11" TextWrapping="Wrap"
+                       Foreground="{ThemeResource AppTextSecondaryBrush}"
+                       Text="{StaticResource 'Dán cookie HoYoLAB (ltuid_v2=...; ltoken_v2=...) rồi bấm Xác nhận.'}" />
+            <TextBox x:Name="ManualBox" PlaceholderText="{StaticResource 'ltuid_v2=...; ltoken_v2=...'}"
+                     AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" />
+            <Button beh:HoverPress.Enabled="True" Click="ManualConfirm_Click"
+                    Content="{StaticResource 'Xác nhận cookie thủ công'}" HorizontalAlignment="Left"
+                    FontSize="12" Padding="14,9" CornerRadius="10"
+                    Background="{ThemeResource AppAccentSoftBrush}"
+                    BorderBrush="{ThemeResource AppAccentBrush}" BorderThickness="1"
+                    Foreground="{ThemeResource AppTextPrimaryBrush}" />
+        </StackPanel>
+        <Border x:Name="WebViewHost" Grid.Row="4" CornerRadius="12"
+                BorderBrush="{ThemeResource AppGlassBorderBrush}" BorderThickness="1"
+                Background="White">
+            <WebView2 x:Name="webView" Loaded="OnWebViewLoaded" />
+        </Border>
+    </Grid>
+</Window>

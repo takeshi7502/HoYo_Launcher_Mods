@@ -1,0 +1,572 @@
+<Page
+    x:Class="HoYoLauncherModsWinUI.Views.MacroPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:HoYoLauncherModsWinUI.Controls"
+    xmlns:beh="using:HoYoLauncherModsWinUI.Behaviors"
+    xmlns:vm="using:HoYoLauncherModsWinUI.ViewModels"
+    Background="Transparent">
+
+    <!--
+        TAB MACRO — thanh chọn "Macro Cơ Bản / Macro Pro" dựng bằng nút kính
+        (thay Pivot mặc định của WinUI) để khớp ngôn ngữ thị giác của tab Khởi
+        chạy. Hai panel nội dung chỉ bật/tắt Visibility, không điều hướng lại.
+    -->
+    <!--
+        Theo thiết kế mục [19], launcher chạy quyền Admin mặc định (autostart qua
+        Task Scheduler /RL HIGHEST), nên banner cảnh báo "đang chạy quyền THƯỜNG"
+        kèm nút "Khởi động lại với quyền Admin" đã được bỏ theo yêu cầu người dùng.
+        Tab Macro chỉ còn phần nội dung, chiếm trọn chiều cao (không còn hàng Auto
+        dành cho banner). Lưu ý: exe đóng gói hiện tại nhúng asInvoker — xem [83].
+    -->
+    <Grid>
+        <!-- ───── NỘI DUNG ───── -->
+        <Grid Padding="18,4,14,12" RowSpacing="10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Thanh chọn chế độ -->
+            <controls:GlassCard Grid.Row="0" Padding="6">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <Button beh:HoverPress.Enabled="True" x:Name="BasicTabButton" Click="BasicTab_Click"
+                                Content="{StaticResource 'Macro Cơ Bản'}" />
+                        <Button beh:HoverPress.Enabled="True" x:Name="ProTabButton" Click="ProTab_Click"
+                                Content="{StaticResource 'Macro Pro'}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+                               Margin="0,0,12,0" Style="{StaticResource LgCaption}"
+                               TextTrimming="CharacterEllipsis"
+                               Text="{StaticResource 'Phím tắt hoạt động toàn cục — kể cả khi đang trong Game'}" />
+                </Grid>
+            </controls:GlassCard>
+
+            <!-- ───── MACRO CƠ BẢN ───── -->
+            <Grid x:Name="BasicPanel" Grid.Row="1" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="286" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <controls:GlassCard Grid.Column="0" Padding="14,12">
+                    <Grid RowSpacing="8">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0">
+                            <TextBlock Text="{StaticResource 'MACRO CƠ BẢN'}"
+                                       Style="{StaticResource LgSectionLabel}"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Text="{StaticResource 'Nhấn để mở chi tiết'}"
+                                       Style="{StaticResource LgCaption}"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+
+                        <TextBlock Grid.Row="1" Style="{StaticResource LgHint}"
+                                   Text="{StaticResource 'Tự động nhấn phím theo tổ hợp phím tắt riêng cho từng macro.'}" />
+
+                        <Button Grid.Row="2" Style="{StaticResource LgPrimaryButton}"
+                                Content="{StaticResource '＋ Thêm macro'}" Margin="0,2,0,2"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                Command="{x:Bind Vm.AddMacroCommand, Mode=OneWay}" />
+
+                        <TextBlock Grid.Row="3"
+                                   Text="{StaticResource 'Chưa có macro nào — bấm &quot;Thêm macro&quot; để bắt đầu.'}"
+                                   Style="{StaticResource LgSub}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Top"
+                                   Margin="8,8,8,0" TextAlignment="Center"
+                                   Visibility="{x:Bind Vm.NoMacros, Mode=OneWay}" />
+
+                        <ListView Grid.Row="3" Margin="0,2,0,0"
+                                  ItemsSource="{x:Bind Vm.Macros, Mode=OneWay}"
+                                  SelectedItem="{x:Bind Vm.Selected, Mode=OneWay}"
+                                  SelectionChanged="MacroList_SelectionChanged"
+                                  SelectionMode="Single"
+                                  Visibility="{x:Bind Vm.HasMacros, Mode=OneWay}">
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="vm:MacroItemVm">
+                                    <Border Style="{StaticResource LgTile}" Padding="11,8"
+                                            Margin="0,0,0,5"
+                                            BorderBrush="{x:Bind CardBorderBrush, Mode=OneWay}"
+                                            BorderThickness="{x:Bind CardBorderThickness, Mode=OneWay}"
+                                            beh:HoverPress.Enabled="True">
+                                        <Grid ColumnSpacing="6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Spacing="1">
+                                                <TextBlock Text="{x:Bind Name, Mode=OneWay}"
+                                                           FontSize="13" FontWeight="SemiBold"
+                                                           Foreground="{ThemeResource LgInkBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{x:Bind TriggerDisplayText, Mode=OneWay}"
+                                                           Style="{StaticResource LgCaption}" />
+                                            </StackPanel>
+                                            <ToggleSwitch Grid.Column="1" IsOn="{x:Bind Enabled, Mode=TwoWay}"
+                                                          OnContent="" OffContent="" MinWidth="0" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </Grid>
+                </controls:GlassCard>
+
+                <Grid Grid.Column="1">
+                    <TextBlock Text="{StaticResource 'Chọn hoặc thêm 1 macro ở cột bên trái để chỉnh sửa.'}"
+                               Style="{StaticResource LgSub}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="{x:Bind Vm.NoMacros, Mode=OneWay}" />
+                    <ScrollViewer Visibility="{x:Bind Vm.HasMacros, Mode=OneWay}"
+                                  VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="12" MaxWidth="600" HorizontalAlignment="Left">
+                            <controls:GlassCard Padding="18,16">
+                                <StackPanel Spacing="10">
+                                    <TextBox Header="{StaticResource 'Tên macro'}" Text="{x:Bind Vm.Selected.Name, Mode=TwoWay}" />
+                                    <Grid ColumnSpacing="16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <ToggleSwitch Grid.Column="0" Header="{StaticResource 'Bật macro'}" IsOn="{x:Bind Vm.Selected.Enabled, Mode=TwoWay}" />
+                                        <ToggleSwitch Grid.Column="1" Header="{StaticResource 'Chỉ chạy trong Game'}" IsOn="{x:Bind Vm.Selected.RestrictToGame, Mode=TwoWay}" />
+                                    </Grid>
+                                    <TextBlock Style="{StaticResource LgHint}"
+                                               Text="{StaticResource 'Bật &quot;Chỉ chạy trong Game&quot; để tổ hợp phím tắt và toàn bộ thao tác phát lại chỉ có tác dụng khi cửa sổ Game đang ở foreground — tránh macro lỡ gõ phím sang ứng dụng khác. Macro tự dừng ngay nếu Game mất focus giữa lúc đang phát.'}" />
+                                </StackPanel>
+                            </controls:GlassCard>
+
+                            <controls:GlassCard Padding="18,16">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="{StaticResource 'Tổ hợp phím tắt khởi chạy (tối đa 3 phím)'}"
+                                               Style="{StaticResource LgSectionLabel}" />
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="TriggerRecorderButton" Grid.Column="0"
+                                                Style="{StaticResource LgPillButton}"
+                                                Padding="12,9"
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                                GotFocus="TriggerRecorder_GotFocus" LostFocus="TriggerRecorder_LostFocus"
+                                                KeyDown="TriggerRecorder_KeyDown" KeyUp="TriggerRecorder_KeyUp">
+                                            <TextBlock Text="{x:Bind Vm.Selected.TriggerDisplayText, Mode=OneWay}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </Button>
+                                        <Button Grid.Column="1" Style="{StaticResource LgGhostButton}"
+                                                Content="{StaticResource 'Xoá'}"
+                                                Click="ClearTrigger_Click" />
+                                    </Grid>
+                                    <TextBlock Style="{StaticResource LgHint}"
+                                               Text="{StaticResource 'Bấm vào ô rồi giữ tối đa 3 phím muốn dùng làm phím tắt (không phân biệt thứ tự). Tổ hợp này hoạt động toàn cục (kể cả khi launcher đang ẩn xuống khay), không chỉ riêng trong tab này.'}" />
+                                </StackPanel>
+                            </controls:GlassCard>
+
+                            <controls:GlassCard Padding="18,16">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Text="{StaticResource 'Thao tác đã ghi'}"
+                                               Style="{StaticResource LgSectionLabel}" />
+                                    <TextBlock Text="{x:Bind Vm.Selected.StepCountText, Mode=OneWay}"
+                                               Style="{StaticResource LgSub}" />
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button Grid.Column="0" Style="{StaticResource LgPrimaryButton}"
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                Content="{StaticResource '⏺️ Bắt đầu ghi'}"
+                                                Command="{x:Bind Vm.StartRecordingCommand, Mode=OneWay}"
+                                                Visibility="{x:Bind Vm.Selected.IsNotRecording, Mode=OneWay}" />
+                                        <Button Grid.Column="0" Style="{StaticResource LgDangerButton}"
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                Content="{StaticResource '⏹️ Dừng ghi'}"
+                                                Command="{x:Bind Vm.StopRecordingCommand, Mode=OneWay}"
+                                                Visibility="{x:Bind Vm.Selected.IsRecording, Mode=OneWay}" />
+                                        <Button Grid.Column="1" Style="{StaticResource LgPillButton}"
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                Content="{StaticResource '▶️ Chạy thử'}"
+                                                Command="{x:Bind Vm.TestPlayCommand, Mode=OneWay}"
+                                                CommandParameter="{x:Bind Vm.Selected, Mode=OneWay}"
+                                                Visibility="{x:Bind Vm.Selected.IsNotPlaying, Mode=OneWay}" />
+                                        <Button Grid.Column="1" Style="{StaticResource LgDangerButton}"
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                Content="{StaticResource '⏹️ Dừng phát'}"
+                                                Command="{x:Bind Vm.StopPlayingCommand, Mode=OneWay}"
+                                                CommandParameter="{x:Bind Vm.Selected, Mode=OneWay}"
+                                                Visibility="{x:Bind Vm.Selected.IsPlaying, Mode=OneWay}" />
+                                    </Grid>
+                                    <TextBlock Text="{x:Bind Vm.Selected.StatusText, Mode=OneWay}"
+                                               Style="{StaticResource LgHint}" />
+                                </StackPanel>
+                            </controls:GlassCard>
+
+                            <controls:GlassCard Padding="18,16"
+                                                Visibility="{x:Bind Vm.Selected.HasSteps, Mode=OneWay}">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="{StaticResource 'Danh sách thao tác (phím đang được giả lập)'}"
+                                               Style="{StaticResource LgSectionLabel}" />
+                                    <ItemsControl ItemsSource="{x:Bind Vm.Selected.Steps, Mode=OneWay}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:MacroStepVm">
+                                                <Border Style="{StaticResource LgTile}" Padding="9,6"
+                                                        Margin="0,0,0,4" CornerRadius="11">
+                                                    <Grid ColumnSpacing="8">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="28" />
+                                                            <ColumnDefinition Width="60" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="76" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Grid.Column="0" Text="{x:Bind Index, Mode=OneWay}"
+                                                                   Style="{StaticResource LgCaption}" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="1" Text="{x:Bind KindText, Mode=OneWay}"
+                                                                   Style="{StaticResource LgCaption}" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="2" Text="{x:Bind KeyText, Mode=OneWay}"
+                                                                   FontSize="12.5" FontWeight="SemiBold"
+                                                                   Foreground="{ThemeResource LgInkBrush}"
+                                                                   VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <NumberBox Grid.Column="3" Value="{x:Bind DelayMs, Mode=TwoWay}"
+                                                                   Minimum="0" Maximum="60000" SpinButtonPlacementMode="Compact"
+                                                                   ToolTipService.ToolTip="{StaticResource 'Khoảng nghỉ trước phím này (ms)'}" />
+                                                        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="2">
+                                                            <Button Style="{StaticResource LgGhostButton}" Content="⤒" Padding="6,2" FontSize="11"
+                                                                    ToolTipService.ToolTip="{StaticResource 'Đưa lên đầu danh sách'}"
+                                                                    Command="{x:Bind MoveToTopCommand}" />
+                                                            <Button Style="{StaticResource LgGhostButton}" Content="↑" Padding="6,2" FontSize="11"
+                                                                    ToolTipService.ToolTip="{StaticResource 'Đẩy lên 1 bậc'}"
+                                                                    Command="{x:Bind MoveUpCommand}" />
+                                                            <Button Style="{StaticResource LgGhostButton}" Content="↓" Padding="6,2" FontSize="11"
+                                                                    ToolTipService.ToolTip="{StaticResource 'Đẩy xuống 1 bậc'}"
+                                                                    Command="{x:Bind MoveDownCommand}" />
+                                                            <Button Style="{StaticResource LgGhostButton}" Content="⤓" Padding="6,2" FontSize="11"
+                                                                    ToolTipService.ToolTip="{StaticResource 'Đưa xuống cuối danh sách'}"
+                                                                    Command="{x:Bind MoveToBottomCommand}" />
+                                                            <Button Style="{StaticResource LgDangerButton}" Content="🗑️" Padding="6,2" FontSize="11"
+                                                                    ToolTipService.ToolTip="{StaticResource 'Xoá thao tác này'}"
+                                                                    Command="{x:Bind DeleteCommand}" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </controls:GlassCard>
+
+                            <controls:GlassCard Padding="18,16">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="{StaticResource 'Dừng phát lặp lại khi...'}"
+                                               Style="{StaticResource LgSectionLabel}" />
+                                    <RadioButton Content="{StaticResource 'Bấm phím bất kỳ'}" GroupName="StopMode"
+                                                 IsChecked="{x:Bind Vm.Selected.StopOnAnyKey, Mode=TwoWay}" />
+                                    <RadioButton Content="{StaticResource 'Bấm lại tổ hợp phím tắt'}" GroupName="StopMode"
+                                                 IsChecked="{x:Bind Vm.Selected.StopOnTriggerAgain, Mode=TwoWay}" />
+                                    <RadioButton Content="{StaticResource 'Lặp lại đủ số lần'}" GroupName="StopMode"
+                                                 IsChecked="{x:Bind Vm.Selected.StopOnRepeatCount, Mode=TwoWay}" />
+                                    <NumberBox Header="{StaticResource 'Số lần lặp'}" Margin="24,0,0,0" Width="170" HorizontalAlignment="Left"
+                                               SpinButtonPlacementMode="Inline" Minimum="1" Maximum="100000"
+                                               Value="{x:Bind Vm.Selected.RepeatCount, Mode=TwoWay}"
+                                               Visibility="{x:Bind Vm.Selected.IsRepeatCountMode, Mode=OneWay}" />
+                                </StackPanel>
+                            </controls:GlassCard>
+
+                            <controls:GlassCard Padding="18,16">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="{StaticResource 'Độ trễ ngẫu nhiên giữa các lần nhấn phím'}"
+                                               Style="{StaticResource LgSectionLabel}" />
+                                    <TextBlock Style="{StaticResource LgHint}"
+                                               Text="{StaticResource 'Mỗi lần phát lại, khoảng nghỉ đã ghi được cộng/trừ thêm 1 giá trị ngẫu nhiên trong khoảng dưới đây (mặc định ±10-30ms) để không gõ phím với nhịp đều tăm tắp.'}" />
+                                    <Grid ColumnSpacing="16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <NumberBox Grid.Column="0" Header="{StaticResource 'Tối thiểu (ms)'}" SpinButtonPlacementMode="Inline"
+                                                   Minimum="0" Maximum="2000" Value="{x:Bind Vm.Selected.JitterMinMs, Mode=TwoWay}" />
+                                        <NumberBox Grid.Column="1" Header="{StaticResource 'Tối đa (ms)'}" SpinButtonPlacementMode="Inline"
+                                                   Minimum="0" Maximum="5000" Value="{x:Bind Vm.Selected.JitterMaxMs, Mode=TwoWay}" />
+                                    </Grid>
+                                </StackPanel>
+                            </controls:GlassCard>
+
+                            <Button Style="{StaticResource LgDangerButton}"
+                                    Content="{StaticResource '🗑️ Xoá macro này'}"
+                                    HorizontalAlignment="Left" Margin="0,0,0,20"
+                                    Command="{x:Bind Vm.DeleteMacroCommand, Mode=OneWay}"
+                                    CommandParameter="{x:Bind Vm.Selected, Mode=OneWay}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
+
+            <!-- ───── MACRO PRO ───── -->
+            <Grid x:Name="ProPanel" Grid.Row="1" ColumnSpacing="12" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="286" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <controls:GlassCard Grid.Column="0" Padding="14,12">
+                    <Grid RowSpacing="8">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0">
+                            <TextBlock Text="{StaticResource 'MACRO PRO'}"
+                                       Style="{StaticResource LgSectionLabel}"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Text="{StaticResource 'Nhấn để mở chi tiết'}"
+                                       Style="{StaticResource LgCaption}"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+
+                        <TextBlock Grid.Row="1" Style="{StaticResource LgHint}"
+                                   Text="{StaticResource 'Ghi lại toàn bộ thao tác — bàn phím, chuột, lia chuột, combo — rồi phát lại y hệt.'}" />
+
+                        <Border Grid.Row="2" Style="{StaticResource LgPanel}" Padding="12,8" Margin="0,2,0,0">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="{StaticResource 'Phím tắt Bật/Tắt ghi trong Game'}"
+                                           Style="{StaticResource LgSectionLabel}" />
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button x:Name="RecordToggleKeyButton" Grid.Column="0"
+                                            Style="{StaticResource LgPillButton}"
+                                            Padding="12,9"
+                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                            GotFocus="RecordToggleKey_GotFocus" LostFocus="RecordToggleKey_LostFocus"
+                                            KeyDown="RecordToggleKey_KeyDown">
+                                        <TextBlock Text="{x:Bind ProVm.RecordToggleKeyDisplayText, Mode=OneWay}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </Button>
+                                    <Button Grid.Column="1" Style="{StaticResource LgGhostButton}"
+                                            Content="{StaticResource 'Xoá'}"
+                                            Click="ClearRecordToggleKey_Click" />
+                                </Grid>
+                                <TextBlock Style="{StaticResource LgHint}"
+                                           Text="{StaticResource 'Bấm vào ô rồi bấm 1 PHÍM DUY NHẤT. Phím này Bật/Tắt ghi cho macro Pro ĐANG ĐƯỢC CHỌN — hoạt động toàn cục, kể cả khi Game đang toàn màn hình.'}" />
+                                <Border Style="{StaticResource LgPanel}" Padding="10,8" Margin="0,2,0,0"
+                                        BorderBrush="{ThemeResource LgDangerBrush}">
+                                    <StackPanel Spacing="3">
+                                        <TextBlock Text="{StaticResource 'Phím thoát khẩn cấp'}" FontSize="12" FontWeight="SemiBold"
+                                                   Foreground="{ThemeResource LgDangerBrush}" />
+                                        <TextBlock Text="{StaticResource 'Ctrl + Alt + Shift + F12 — hoặc phím Pause'}"
+                                                   Style="{StaticResource LgHint}" />
+                                        <TextBlock Text="{StaticResource 'Dừng ngay mọi macro và nhả phím/nút chuột đang bị giữ.'}"
+                                                   Style="{StaticResource LgHint}" FontSize="10.5" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <Button Grid.Row="3" Style="{StaticResource LgPrimaryButton}"
+                                Content="{StaticResource '＋ Thêm macro Pro'}" Margin="0,2,0,2"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                Command="{x:Bind ProVm.AddMacroCommand, Mode=OneWay}" />
+
+                        <TextBlock Grid.Row="4"
+                                   Text="{StaticResource 'Chưa có macro Pro nào — bấm &quot;Thêm macro Pro&quot; để bắt đầu.'}"
+                                   Style="{StaticResource LgSub}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Top"
+                                   Margin="8,8,8,0" TextAlignment="Center"
+                                   Visibility="{x:Bind ProVm.NoMacros, Mode=OneWay}" />
+
+                        <ListView Grid.Row="4" Margin="0,2,0,0"
+                                  ItemsSource="{x:Bind ProVm.Macros, Mode=OneWay}"
+                                  SelectedItem="{x:Bind ProVm.Selected, Mode=OneWay}"
+                                  SelectionChanged="ProMacroList_SelectionChanged"
+                                  SelectionMode="Single"
+                                  Visibility="{x:Bind ProVm.HasMacros, Mode=OneWay}">
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="vm:MacroProItemVm">
+                                    <Border Style="{StaticResource LgTile}" Padding="11,8"
+                                            Margin="0,0,0,5"
+                                            BorderBrush="{x:Bind CardBorderBrush, Mode=OneWay}"
+                                            BorderThickness="{x:Bind CardBorderThickness, Mode=OneWay}"
+                                            beh:HoverPress.Enabled="True">
+                                        <Grid ColumnSpacing="6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Spacing="1">
+                                                <TextBlock Text="{x:Bind Name, Mode=OneWay}"
+                                                           FontSize="13" FontWeight="SemiBold"
+                                                           Foreground="{ThemeResource LgInkBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{x:Bind TriggerDisplayText, Mode=OneWay}"
+                                                           Style="{StaticResource LgCaption}" />
+                                            </StackPanel>
+                                            <ToggleSwitch Grid.Column="1" IsOn="{x:Bind Enabled, Mode=TwoWay}"
+                                                          OnContent="" OffContent="" MinWidth="0" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </Grid>
+                </controls:GlassCard>
+
+                <Grid Grid.Column="1">
+                    <TextBlock Text="{StaticResource 'Chọn hoặc thêm 1 macro Pro ở cột bên trái để chỉnh sửa.'}"
+                               Style="{StaticResource LgSub}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="{x:Bind ProVm.NoMacros, Mode=OneWay}" />
+                    <ScrollViewer Visibility="{x:Bind ProVm.HasMacros, Mode=OneWay}"
+                                  VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="12" MaxWidth="600" HorizontalAlignment="Left">
+                            <controls:GlassCard Padding="18,16">
+                                <StackPanel Spacing="10">
+                                    <TextBox Header="{StaticResource 'Tên macro'}" Text="{x:Bind ProVm.Selected.Name, Mode=TwoWay}" />
+                                    <Grid ColumnSpacing="16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <ToggleSwitch Grid.Column="0" Header="{StaticResource 'Bật macro'}" IsOn="{x:Bind ProVm.Selected.Enabled, Mode=TwoWay}" />
+                                        <ToggleSwitch Grid.Column="1" Header="{StaticResource 'Chỉ chạy trong Game'}" IsOn="{x:Bind ProVm.Selected.RestrictToGame, Mode=TwoWay}" />
+                                    </Grid>
+                                    <TextBlock Style="{StaticResource LgHint}"
+                                               Text="{StaticResource 'Bật &quot;Chỉ chạy trong Game&quot; để tổ hợp phím tắt PHÁT LẠI và toàn bộ thao tác chỉ có tác dụng khi cửa sổ Game đang ở foreground — tránh macro lỡ gõ/lia chuột sang ứng dụng khác. Macro tự dừng ngay nếu Game mất focus giữa lúc đang phát. (Việc GHI thao tác qua phím tắt riêng ở cột trái luôn hoạt động bất kể cờ này.)'}" />
+                                </StackPanel>
+                            </controls:GlassCard>
+
+                            <controls:GlassCard Padding="18,16">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="{StaticResource 'Tổ hợp phím tắt PHÁT LẠI (tối đa 3 phím)'}"
+                                               Style="{StaticResource LgSectionLabel}" />
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="ProTriggerRecorderButton" Grid.Column="0"
+                                                Style="{StaticResource LgPillButton}"
+                                                Padding="12,9"
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                                GotFocus="ProTriggerRecorder_GotFocus" LostFocus="ProTriggerRecorder_LostFocus"
+                                                KeyDown="ProTriggerRecorder_KeyDown" KeyUp="ProTriggerRecorder_KeyUp">
+                                            <TextBlock Text="{x:Bind ProVm.Selected.TriggerDisplayText, Mode=OneWay}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </Button>
+                                        <Button Grid.Column="1" Style="{StaticResource LgGhostButton}"
+                                                Content="{StaticResource 'Xoá'}"
+                                                Click="ClearProTrigger_Click" />
+                                    </Grid>
+                                    <TextBlock Style="{StaticResource LgHint}"
+                                               Text="{StaticResource 'Tổ hợp này chỉ dùng để PHÁT LẠI macro đã ghi xong (khác phím tắt Bật/Tắt ghi ở cột trái, dùng để bắt đầu/kết thúc GHI).'}" />
+                                </StackPanel>
+                            </controls:GlassCard>
+
+                            <controls:GlassCard Padding="18,16">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Text="{StaticResource 'Thao tác đã ghi'}"
+                                               Style="{StaticResource LgSectionLabel}" />
+                                    <TextBlock Text="{x:Bind ProVm.Selected.StepCountText, Mode=OneWay}"
+                                               Style="{StaticResource LgSub}" />
+                                    <TextBlock Style="{StaticResource LgHint}" FontSize="10.5"
+                                               Text="{StaticResource 'Macro Pro không hỗ trợ sửa từng thao tác đã ghi (để tránh làm hỏng thứ tự/độ chính xác lia chuột) — nếu ghi sai, hãy ghi lại từ đầu.'}" />
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button Grid.Column="0" Style="{StaticResource LgPrimaryButton}"
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                Content="{StaticResource '⏺️ Bắt đầu ghi'}"
+                                                Command="{x:Bind ProVm.StartRecordingCommand, Mode=OneWay}"
+                                                Visibility="{x:Bind ProVm.Selected.IsNotRecording, Mode=OneWay}" />
+                                        <Button Grid.Column="0" Style="{StaticResource LgDangerButton}"
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                Content="{StaticResource '⏹️ Dừng ghi'}"
+                                                Command="{x:Bind ProVm.StopRecordingCommand, Mode=OneWay}"
+                                                Visibility="{x:Bind ProVm.Selected.IsRecording, Mode=OneWay}" />
+                                        <Button Grid.Column="1" Style="{StaticResource LgPillButton}"
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                Content="{StaticResource '▶️ Chạy thử'}"
+                                                Command="{x:Bind ProVm.TestPlayCommand, Mode=OneWay}"
+                                                CommandParameter="{x:Bind ProVm.Selected, Mode=OneWay}"
+                                                Visibility="{x:Bind ProVm.Selected.IsNotPlaying, Mode=OneWay}" />
+                                        <Button Grid.Column="1" Style="{StaticResource LgDangerButton}"
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                Content="{StaticResource '⏹️ Dừng phát'}"
+                                                Command="{x:Bind ProVm.StopPlayingCommand, Mode=OneWay}"
+                                                CommandParameter="{x:Bind ProVm.Selected, Mode=OneWay}"
+                                                Visibility="{x:Bind ProVm.Selected.IsPlaying, Mode=OneWay}" />
+                                    </Grid>
+                                    <TextBlock Text="{x:Bind ProVm.Selected.StatusText, Mode=OneWay}"
+                                               Style="{StaticResource LgHint}" />
+                                </StackPanel>
+                            </controls:GlassCard>
+
+                            <controls:GlassCard Padding="18,16">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="{StaticResource 'Dừng phát lặp lại khi...'}"
+                                               Style="{StaticResource LgSectionLabel}" />
+                                    <RadioButton Content="{StaticResource 'Bấm phím bất kỳ'}" GroupName="ProStopMode"
+                                                 IsChecked="{x:Bind ProVm.Selected.StopOnAnyKey, Mode=TwoWay}" />
+                                    <RadioButton Content="{StaticResource 'Bấm lại tổ hợp phím tắt phát lại'}" GroupName="ProStopMode"
+                                                 IsChecked="{x:Bind ProVm.Selected.StopOnTriggerAgain, Mode=TwoWay}" />
+                                    <RadioButton Content="{StaticResource 'Lặp lại đủ số lần'}" GroupName="ProStopMode"
+                                                 IsChecked="{x:Bind ProVm.Selected.StopOnRepeatCount, Mode=TwoWay}" />
+                                    <NumberBox Header="{StaticResource 'Số lần lặp'}" Margin="24,0,0,0" Width="170" HorizontalAlignment="Left"
+                                               SpinButtonPlacementMode="Inline" Minimum="1" Maximum="100000"
+                                               Value="{x:Bind ProVm.Selected.RepeatCount, Mode=TwoWay}"
+                                               Visibility="{x:Bind ProVm.Selected.IsRepeatCountMode, Mode=OneWay}" />
+                                </StackPanel>
+                            </controls:GlassCard>
+
+                            <controls:GlassCard Padding="18,16">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="{StaticResource 'Độ trễ ngẫu nhiên giữa các bước'}"
+                                               Style="{StaticResource LgSectionLabel}" />
+                                    <TextBlock Style="{StaticResource LgHint}"
+                                               Text="{StaticResource 'Mỗi lần phát lại, khoảng nghỉ đã ghi được cộng/trừ thêm 1 giá trị ngẫu nhiên trong khoảng dưới đây (mặc định ±10-30ms) để không lặp lại y hệt nhịp độ đều tăm tắp.'}" />
+                                    <Grid ColumnSpacing="16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <NumberBox Grid.Column="0" Header="{StaticResource 'Tối thiểu (ms)'}" SpinButtonPlacementMode="Inline"
+                                                   Minimum="0" Maximum="2000" Value="{x:Bind ProVm.Selected.JitterMinMs, Mode=TwoWay}" />
+                                        <NumberBox Grid.Column="1" Header="{StaticResource 'Tối đa (ms)'}" SpinButtonPlacementMode="Inline"
+                                                   Minimum="0" Maximum="5000" Value="{x:Bind ProVm.Selected.JitterMaxMs, Mode=TwoWay}" />
+                                    </Grid>
+                                </StackPanel>
+                            </controls:GlassCard>
+
+                            <Button Style="{StaticResource LgDangerButton}"
+                                    Content="{StaticResource '🗑️ Xoá macro Pro này'}"
+                                    HorizontalAlignment="Left" Margin="0,0,0,20"
+                                    Command="{x:Bind ProVm.DeleteMacroCommand, Mode=OneWay}"
+                                    CommandParameter="{x:Bind ProVm.Selected, Mode=OneWay}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
+
+        </Grid>
+    </Grid>
+</Page>

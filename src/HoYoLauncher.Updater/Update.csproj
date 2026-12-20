@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>HoYoLauncherUpdate</RootNamespace>
+    <AssemblyName>launcher Update</AssemblyName>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <OutputPath>$(MSBuildProjectDirectory)\bin\</OutputPath>
+    <OutDir>$(MSBuildProjectDirectory)\bin\</OutDir>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AssemblyTitle>launcher Update</AssemblyTitle>
+    <Product>HoYo Launcher Mods - Trinh cap nhat</Product>
+    <Description>Trình cập nhật cho HoYo Launcher Mods</Description>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Runtime.Serialization" />
+    <PackageReference Include="SharpCompress" Version="1.0.0" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,69 @@
+﻿<Window
+    x:Class="HoYoLauncherModsWinUI.Views.ShareModWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:beh="using:HoYoLauncherModsWinUI.Behaviors">
+    <Grid x:Name="RootGrid" Background="{ThemeResource AppWindowBgBrush}" Padding="20" RowSpacing="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid Grid.Row="0" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Width="56" Height="56" CornerRadius="12" Background="{ThemeResource AppCardBrush}">
+                <Grid>
+                    <Image x:Name="ModIconImage" Stretch="UniformToFill" Visibility="Collapsed" />
+                    <FontIcon x:Name="ModIconFallback" Glyph="&#xE77B;" FontSize="24" Foreground="{ThemeResource AppTextTertiaryBrush}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="{StaticResource '📤 Chia sẻ mod'}" Foreground="{ThemeResource AppTextPrimaryBrush}" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock x:Name="ModNameText" Foreground="{ThemeResource AppTextSecondaryBrush}" FontSize="12"
+                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                <TextBlock x:Name="ZipSizeText" Foreground="{ThemeResource AppTextSecondaryBrush}" FontSize="12" />
+            </StackPanel>
+        </Grid>
+        <Border Grid.Row="1" x:Name="ShareCard"
+                Background="{ThemeResource AppPanelBrush}"
+                BorderBrush="{StaticResource AppAccentBrush}" BorderThickness="2"
+                CornerRadius="12" Padding="14"
+                CanDrag="True" DragStarting="ShareCard_DragStarting" Tapped="ShareCard_Tapped">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock Text="📦" FontSize="30" VerticalAlignment="Center" />
+                <StackPanel VerticalAlignment="Center" Spacing="2" MaxWidth="300">
+                    <StackPanel Orientation="Horizontal" Spacing="0">
+                        <TextBlock Text="{StaticResource 'File chia sẻ: '}" Foreground="{ThemeResource AppTextSecondaryBrush}" FontSize="12" VerticalAlignment="Center" />
+                        <TextBlock x:Name="ZipNameText" Foreground="{ThemeResource AppTextPrimaryBrush}" FontSize="12" FontWeight="SemiBold"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <TextBlock x:Name="DragHintText" Text="{StaticResource 'Kéo thẻ này sang ứng dụng khác để gửi'}" Foreground="{ThemeResource AppTextTertiaryBrush}" FontSize="11" />
+                </StackPanel>
+                <TextBlock Text="⠿" FontSize="16" Foreground="{ThemeResource AppTextTertiaryBrush}" VerticalAlignment="Center" />
+            </StackPanel>
+        </Border>
+        <StackPanel Grid.Row="2" Spacing="6">
+            <TextBlock Text="{StaticResource 'Tên file zip (có thể sửa)'}" Foreground="{ThemeResource AppTextSecondaryBrush}" FontSize="12" />
+            <StackPanel Orientation="Horizontal" Spacing="0">
+                <TextBox x:Name="ZipNameBox" MinWidth="0" Width="300" HorizontalAlignment="Left"
+                         KeyDown="ZipNameBox_KeyDown" LostFocus="ZipNameBox_LostFocus" />
+                <Border Background="{ThemeResource AppCardBrush}" CornerRadius="0,4,4,0" Padding="10,0" VerticalAlignment="Stretch">
+                    <TextBlock Text="{StaticResource '.zip'}" Foreground="{ThemeResource AppTextSecondaryBrush}" FontSize="14" VerticalAlignment="Center" />
+                </Border>
+            </StackPanel>
+        </StackPanel>
+        <StackPanel Grid.Row="3" VerticalAlignment="Bottom" Spacing="8">
+            <TextBlock Foreground="{ThemeResource AppTextSecondaryBrush}" FontSize="11" TextWrapping="Wrap"
+                       Text="{StaticResource 'File zip tạm chỉ sống trong lúc cửa sổ này mở — đóng cửa sổ là launcher tự xoá. Nếu ứng dụng bạn gửi tới không nhận kéo-thả, mở thư mục chứa file rồi tự đính kèm:'}" />
+            <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
+                <HyperlinkButton x:Name="OpenFolderLink" Content="{StaticResource 'Mở thư mục chứa file'}" Click="OpenFolderLink_Click" />
+                <Button beh:HoverPress.Enabled="True" Content="{StaticResource 'Đóng'}" Click="CloseButton_Click" />
+            </StackPanel>
+        </StackPanel>
+    </Grid>
+</Window>

@@ -1,0 +1,10 @@
+{
+  "id": "live2d-overlay",
+  "name": "AI Live 2D Bot",
+  "version": "1.0.0",
+  "author": "HoYo Launcher Mods",
+  "description": "Live2D overlay dạng plugin độc lập: nhập model Cubism (.zip/.7z/.rar), điều chỉnh tỉ lệ, vị trí, lắc lư, theo chuột, phản ứng phím, xuyên chuột và tiết kiệm GPU. Kèm runtime AlyaPet + Live2DCubismCore và thư viện model trong chính thư mục plugin; tự bật lại khi mở launcher nếu bạn đã bật tuỳ chọn đó.",
+  "entryAssembly": "Live2DPlugin.dll",
+  "entryType": "Live2DPlugin.Live2DEntry",
+  "minLauncherVersion": "2.3.08"
+}

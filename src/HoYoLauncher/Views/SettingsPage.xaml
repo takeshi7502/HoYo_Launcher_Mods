@@ -1,0 +1,691 @@
+﻿<Page
+    x:Class="HoYoLauncherModsWinUI.Views.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:beh="using:HoYoLauncherModsWinUI.Behaviors"
+    xmlns:controls="using:HoYoLauncherModsWinUI.Controls"
+    Background="Transparent">
+
+    <!--
+        TAB THIẾT LẬP — cột mục bên trái và bảng thiết lập bên phải đều là thẻ
+        kính, cùng nhịp khoảng cách với tab Khởi chạy.
+    -->
+    <Grid Padding="18,4,14,12" ColumnSpacing="12">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="222" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <controls:GlassCard Grid.Column="0" Padding="12,16,12,12">
+            <StackPanel Spacing="2">
+                <TextBlock Text="{StaticResource 'Thiết Lập'}" Foreground="{ThemeResource LgInkBrush}" FontSize="20" FontWeight="Bold"
+                           Margin="8,0,6,16" />
+                <ListView x:Name="CategoryList" SelectionMode="Single"
+                          SelectionChanged="CategoryList_SelectionChanged"
+                          IsItemClickEnabled="False">
+                    <ListView.Resources>
+                        <SolidColorBrush x:Key="ListViewItemBackground" Color="Transparent" />
+                        <StaticResource x:Key="ListViewItemBackgroundPointerOver" ResourceKey="AppHoverBrush" />
+                        <StaticResource x:Key="ListViewItemBackgroundPressed" ResourceKey="AppPressedBrush" />
+                        <StaticResource x:Key="ListViewItemBackgroundSelected" ResourceKey="AppSelectedBrush" />
+                        <StaticResource x:Key="ListViewItemBackgroundSelectedPointerOver" ResourceKey="AppSelectedBrush" />
+                        <StaticResource x:Key="ListViewItemBackgroundSelectedPressed" ResourceKey="AppSelectedBrush" />
+                        <StaticResource x:Key="ListViewItemForeground" ResourceKey="LgInk2Brush" />
+                        <StaticResource x:Key="ListViewItemForegroundPointerOver" ResourceKey="LgInkBrush" />
+                        <StaticResource x:Key="ListViewItemForegroundSelected" ResourceKey="LgInkBrush" />
+                        <CornerRadius x:Key="ListViewItemCornerRadius">8</CornerRadius>
+                        <Thickness x:Key="ListViewItemPadding">14,10,14,10</Thickness>
+                        <x:Double x:Key="ListViewItemMinHeight">40</x:Double>
+                    </ListView.Resources>
+                    <ListViewItem Tag="general">
+                        <TextBlock Text="{StaticResource 'Thông Dụng'}" FontSize="14" />
+                    </ListViewItem>
+                    <ListViewItem Tag="paths">
+                        <TextBlock Text="{StaticResource 'Đường Dẫn &amp; Mod'}" FontSize="14" />
+                    </ListViewItem>
+                    <ListViewItem Tag="appearance">
+                        <TextBlock Text="{StaticResource 'Giao Diện'}" FontSize="14" />
+                    </ListViewItem>
+                    <ListViewItem Tag="launch">
+                        <TextBlock Text="{StaticResource 'Khởi Chạy'}" FontSize="14" />
+                    </ListViewItem>
+                    <ListViewItem Tag="app">
+                        <TextBlock Text="{StaticResource 'Vận Hành Ứng Dụng'}" FontSize="14" />
+                    </ListViewItem>
+                    <ListViewItem Tag="dev">
+                        <TextBlock Text="{StaticResource 'Tùy Chọn Nhà Phát Triển'}" FontSize="14" />
+                    </ListViewItem>
+                </ListView>
+            </StackPanel>
+        </controls:GlassCard>
+
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <StackPanel Grid.Row="0" Padding="4,2,4,10" Spacing="2">
+                <TextBlock x:Name="CategoryTitleText" Text="{StaticResource 'Thông Dụng'}" Foreground="{ThemeResource LgInkBrush}" FontSize="21"
+                           FontWeight="Bold" />
+                <TextBlock Text="{x:Bind Vm.StatusText, Mode=OneWay}" Foreground="{ThemeResource LgAccentBrush}"
+                           FontSize="12" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <controls:GlassCard Grid.Row="1" Padding="26,22,22,22">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Padding="0,0,8,0">
+                    <StackPanel MaxWidth="700" HorizontalAlignment="Stretch" Spacing="18">
+                    <StackPanel x:Name="GeneralPanel" Spacing="18">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="{StaticResource 'Ngôn ngữ'}" Foreground="{ThemeResource LgInkBrush}" FontSize="14" FontWeight="SemiBold" />
+                            <ComboBox x:Name="LanguageBox" Width="220" HorizontalAlignment="Left"
+                                      SelectionChanged="LanguageBox_SelectionChanged" />
+                            <TextBlock Text="{StaticResource 'Đổi ngôn ngữ sẽ tải lại trang này ngay lập tức.'}"
+                                       Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <TextBlock Text="{StaticResource 'Tự động quét'}" Foreground="{ThemeResource LgInk2Brush}" FontSize="13" FontWeight="SemiBold" />
+                        <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                   Text="{StaticResource 'Launcher tự dò tìm GenshinImpact.exe, 3DMigoto Loader.exe, thư mục Mods và Data Mods trên ổ đĩa bạn chọn rồi tự điền vào các ô bên dưới. Vẫn có thể chọn thủ công nếu file nằm ở vị trí đặc biệt.'}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <ComboBox Width="150" ItemsSource="{x:Bind Vm.AvailableDrives}"
+                                      SelectedItem="{x:Bind Vm.SelectedDrive, Mode=TwoWay}"
+                                      Visibility="{x:Bind Vm.HasMultipleDrives, Mode=OneWay}"
+                                      PlaceholderText="{StaticResource 'Chọn ổ đĩa...'}" />
+                            <Button Style="{StaticResource LgPillButton}" Content="{StaticResource '🔍 Quét tự động'}" Command="{x:Bind Vm.AutoScanCommand}"
+                                    IsEnabled="{x:Bind Vm.CanScan, Mode=OneWay}" />
+                            <Button Style="{StaticResource LgPillButton}" Content="{StaticResource '⏹️ Hủy quét'}" Command="{x:Bind Vm.CancelScanCommand}"
+                                    Visibility="{x:Bind Vm.IsScanning, Mode=OneWay}" />
+                        </StackPanel>
+                        <TextBlock Text="{x:Bind Vm.ScanStatusText, Mode=OneWay}" Foreground="{ThemeResource LgAccentBrush}"
+                                   FontSize="12" TextWrapping="Wrap" />
+                        <TextBlock Text="{x:Bind Vm.ScanProgressText, Mode=OneWay}" Foreground="{ThemeResource LgInk3Brush}" FontSize="10"
+                                   TextWrapping="Wrap" MaxLines="2" Visibility="{x:Bind Vm.IsScanning, Mode=OneWay}" />
+                        <TextBlock Text="{StaticResource 'Đường dẫn thực thi'}" Foreground="{ThemeResource LgInk2Brush}" FontSize="13" FontWeight="SemiBold" Margin="0,8,0,0" />
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{StaticResource 'GenshinImpact.exe'}" Foreground="{ThemeResource LgInkBrush}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0" Text="{x:Bind Vm.GameExe, Mode=TwoWay}" PlaceholderText="{StaticResource 'Chưa chọn...'}" />
+                                <Button Style="{StaticResource LgPillButton}" Grid.Column="1" Content="{StaticResource 'Chọn...'}" Margin="8,0,0,0" Command="{x:Bind Vm.PickGameExeCommand}" />
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{StaticResource '3DMigoto Loader.exe'}" Foreground="{ThemeResource LgInkBrush}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0" Text="{x:Bind Vm.LoaderExe, Mode=TwoWay}" PlaceholderText="{StaticResource 'Chưa chọn...'}" />
+                                <Button Style="{StaticResource LgPillButton}" Grid.Column="1" Content="{StaticResource 'Chọn...'}" Margin="8,0,0,0" Command="{x:Bind Vm.PickLoaderExeCommand}" />
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{StaticResource 'Vị trí file datalauncher.json'}" Foreground="{ThemeResource LgInkBrush}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0" Text="{x:Bind Vm.DataFile, Mode=TwoWay}" PlaceholderText="{StaticResource 'Chưa chọn...'}" />
+                                <Button Style="{StaticResource LgPillButton}" Grid.Column="1" Content="{StaticResource 'Chọn...'}" Margin="8,0,0,0" Command="{x:Bind Vm.PickDataFileCommand}" />
+                            </Grid>
+                            <TextBlock Text="{StaticResource 'Đổi giá trị này sẽ tải lại toàn bộ dữ liệu (nhân vật/mod/pin/room) từ file mới sau khi lưu.'}"
+                                       Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel x:Name="PathsPanel" Spacing="18" Visibility="Collapsed">
+                        <TextBlock Text="{x:Bind Vm.FamilyScopeText, Mode=OneWay}"
+                                   Foreground="{ThemeResource LgAccentBrush}" FontSize="12" TextWrapping="Wrap" />
+                        <TextBlock Text="{StaticResource 'Thư mục mod'}" Foreground="{ThemeResource LgInk2Brush}" FontSize="13" FontWeight="SemiBold" />
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{StaticResource 'Mods (thư mục 3dmigoto/Mods — nơi tạo symlink/junction)'}" Foreground="{ThemeResource LgInkBrush}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0" Text="{x:Bind Vm.ModsPath, Mode=TwoWay}" PlaceholderText="{StaticResource 'Chưa chọn — ví dụ C:\\HoYo Launcher\\3DMigoto\\Mods'}" />
+                                <Button Style="{StaticResource LgPillButton}" Grid.Column="1" Content="{StaticResource 'Chọn...'}" Margin="8,0,0,0" Command="{x:Bind Vm.PickModsPathCommand}" />
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{StaticResource 'Data Mods (thư mục gốc chứa Characters/Weapons/Effects)'}" Foreground="{ThemeResource LgInkBrush}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0" Text="{x:Bind Vm.DataPath, Mode=TwoWay}" PlaceholderText="{StaticResource 'Chưa chọn — ví dụ C:\\HoYo Launcher\\Data Mods'}" />
+                                <Button Style="{StaticResource LgPillButton}" Grid.Column="1" Content="{StaticResource 'Chọn...'}" Margin="8,0,0,0" Command="{x:Bind Vm.PickDataPathCommand}" />
+                            </Grid>
+                        </StackPanel>
+                        <TextBlock Text="{StaticResource 'Đồng bộ d3dx.ini'}" Foreground="{ThemeResource LgInk2Brush}" FontSize="13" FontWeight="SemiBold" Margin="0,8,0,0" />
+                        <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                   Text="{StaticResource '3DMigoto Loader.exe đọc dòng &quot;target = ...&quot; trong section [Loader] của d3dx.ini để biết inject vào tiến trình nào. Bật tùy chọn dưới đây để đường dẫn GenshinImpact.exe tự động được ghi vào đúng dòng đó MỖI LẦN MỞ LAUNCHER, ngay sau khi người mới thiết lập xong, và mỗi khi Lưu cài đặt — không cần tự sửa d3dx.ini bằng tay nữa.'}" />
+                        <CheckBox Content="{StaticResource 'Tự động đồng bộ đường dẫn game vào d3dx.ini (mở launcher / thiết lập xong / Lưu cài đặt)'}"
+                                  IsChecked="{x:Bind Vm.AutoSyncD3dxIni, Mode=TwoWay}" />
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{StaticResource 'd3dx.ini (để trống = tự dò cạnh 3DMigoto Loader.exe / GenshinImpact.exe)'}" Foreground="{ThemeResource LgInkBrush}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0" Text="{x:Bind Vm.D3dxIniPath, Mode=TwoWay}" PlaceholderText="{StaticResource 'Tự động dò tìm...'}" />
+                                <Button Style="{StaticResource LgPillButton}" Grid.Column="1" Content="{StaticResource 'Chọn...'}" Margin="8,0,0,0" Command="{x:Bind Vm.PickD3dxIniPathCommand}" />
+                            </Grid>
+                            <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap">
+                                <Run Text="{StaticResource 'Đang trỏ tới: '}" /><Run Text="{x:Bind Vm.ResolvedD3dxIniText, Mode=OneWay}" />
+                            </TextBlock>
+                        </StackPanel>
+                        <Button Style="{StaticResource LgPillButton}" Content="{StaticResource '🔄 Đồng bộ ngay'}" HorizontalAlignment="Left" Command="{x:Bind Vm.SyncD3dxIniNowCommand}" />
+                    </StackPanel>
+                    <StackPanel x:Name="AppearancePanel" Spacing="18" Visibility="Collapsed">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="{StaticResource 'Hiệu ứng &amp; hiệu năng'}" Foreground="{ThemeResource LgInkBrush}" />
+                            <ToggleSwitch Header="{StaticResource '🔌 Tắt toàn bộ hiệu ứng (dành cho máy yếu)'}"
+                                          IsOn="{x:Bind Vm.DisableAllEffects, Mode=TwoWay}" />
+                            <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                       Text="{StaticResource 'Bật công tắc này khi launcher làm máy chậm, hay giật khi bấm chuyển tab, hoặc khi bạn đang chơi game và muốn launcher đừng giành CPU. Khi công tắc BẬT: không co giãn khi rê chuột, không làm mờ kính, không có hiệu ứng chuyển ảnh, video nền cũng dừng luôn. Áp dụng ngay, không cần bấm Lưu.'}" />
+                        </StackPanel>
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="{StaticResource 'Giao diện'}" Foreground="{ThemeResource LgInkBrush}" />
+                            <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                       Text="{StaticResource 'Launcher chỉ có 2 tông màu: Tối và Sáng. Chọn là áp dụng ngay, không cần bấm Lưu cài đặt.'}" />
+                            <RadioButtons SelectedIndex="{x:Bind Vm.ThemeIndex, Mode=TwoWay}">
+                                <RadioButton Content="{StaticResource '🌙 Tối (mặc định)'}" />
+                                <RadioButton Content="{StaticResource '☀️ Sáng'}" />
+                            </RadioButtons>
+                        </StackPanel>
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="{StaticResource 'Màu chữ'}" Foreground="{ThemeResource LgInkBrush}" />
+                            <ComboBox HorizontalAlignment="Stretch"
+                                      ItemsSource="{x:Bind Vm.TextColorModeOptions}"
+                                      SelectedIndex="{x:Bind Vm.TextColorModeIndex, Mode=TwoWay}" />
+                            <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                       Text="{StaticResource 'Cố định màu chữ cho toàn bộ launcher — chế độ tự đổi chữ theo nền đã được gỡ vì phải chụp màn hình liên tục nên làm launcher giật.'}" />
+                        </StackPanel>
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="{StaticResource 'Ảnh cho thẻ &quot;Genshin Impact&quot; / Bắt đầu Game'}" Foreground="{ThemeResource LgInkBrush}" />
+                            <ToggleSwitch Header="{StaticResource 'Hiện ảnh trong thẻ khởi chạy'}"
+                                          IsOn="{x:Bind Vm.ShowHeroImage, Mode=TwoWay}" />
+                            <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                       Text="{StaticResource 'Tắt để thẻ khởi chạy trong suốt hoàn toàn — chỉ còn chữ, số liệu và nút Bắt đầu Game.'}" />
+                            <ToggleSwitch Header="{StaticResource 'Chế độ ảnh của thẻ'}" OnContent="{StaticResource 'Phát ảnh trong thư mục'}" OffContent="{StaticResource 'Ảnh tĩnh'}"
+                                          IsOn="{x:Bind Vm.IsHeroSlideshow, Mode=TwoWay}" />
+                            <StackPanel Spacing="4" Visibility="{x:Bind Vm.ShowHeroStaticFields, Mode=OneWay}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Text="{x:Bind Vm.HeroImage, Mode=TwoWay}" PlaceholderText="{StaticResource 'Chưa chọn — sẽ dùng ảnh nền của cửa sổ...'}" />
+                                    <Button Style="{StaticResource LgPillButton}" Grid.Column="1" Content="{StaticResource 'Chọn...'}" Margin="8,0,0,0" Command="{x:Bind Vm.PickHeroImageCommand}" />
+                                </Grid>
+                                <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                           Text="{StaticResource 'Ảnh này hiển thị làm nền của ô lớn chứa chữ Genshin Impact và nút Bắt đầu Game ở tab Khởi chạy. Để trống = dùng ảnh nền cửa sổ. Nhớ bấm &quot;💾 Lưu cài đặt&quot;.'}" />
+                            </StackPanel>
+                            <StackPanel Spacing="10" Visibility="{x:Bind Vm.ShowHeroSlideshowFields, Mode=OneWay}">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="{StaticResource 'Thư mục ảnh của thẻ'}" Foreground="{ThemeResource LgInkBrush}" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Grid.Column="0" Text="{x:Bind Vm.HeroFolder, Mode=TwoWay}" PlaceholderText="{StaticResource 'Chưa chọn...'}" />
+                                        <Button Style="{StaticResource LgPillButton}" Grid.Column="1" Content="{StaticResource 'Chọn...'}" Margin="8,0,0,0" Command="{x:Bind Vm.PickHeroFolderCommand}" />
+                                    </Grid>
+                                    <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                               Text="{StaticResource 'Chỉ lấy ảnh nằm TRỰC TIẾP trong thư mục này (.png/.jpg/.jpeg/.webp/.bmp) — ảnh trong thư mục con KHÔNG được phát. Ảnh tự chuyển ngay trong thẻ Genshin Impact ở tab Khởi chạy.'}" />
+                                </StackPanel>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Foreground="{ThemeResource LgInkBrush}">
+                                        <Run Text="{StaticResource 'Thời gian chuyển ảnh của thẻ: '}" /><Run Text="{x:Bind Vm.HeroIntervalSeconds, Mode=OneWay}" /><Run Text="{StaticResource ' giây'}" />
+                                    </TextBlock>
+                                    <Slider Minimum="2" Maximum="300" StepFrequency="1" Value="{x:Bind Vm.HeroIntervalSeconds, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Spacing="4">
+                                    <ToggleSwitch Header="{StaticResource 'Thứ tự ảnh của thẻ'}" OnContent="{StaticResource 'Ngẫu nhiên'}" OffContent="{StaticResource 'Lần lượt'}"
+                                                  IsOn="{x:Bind Vm.HeroRandomOrder, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="{StaticResource 'Hiệu ứng chuyển ảnh của thẻ'}" Foreground="{ThemeResource LgInkBrush}" />
+                                    <ComboBox HorizontalAlignment="Stretch"
+                                              ItemsSource="{x:Bind Vm.TransitionEffectOptions}"
+                                              SelectedIndex="{x:Bind Vm.HeroTransitionIndex, Mode=TwoWay}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="{StaticResource 'Ảnh nền cửa sổ'}" Foreground="{ThemeResource LgInkBrush}" />
+                            <ToggleSwitch Header="{StaticResource 'Hiện hình nền'}" OnContent="{StaticResource 'Bật'}" OffContent="{StaticResource 'Tắt — trong suốt'}"
+                                          IsOn="{x:Bind Vm.ShowWindowBackground, Mode=TwoWay}" />
+                            <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                       Text="{StaticResource 'Tắt để cửa sổ launcher trong suốt hoàn toàn — nhìn xuyên thấy desktop và các cửa sổ phía sau. Thẻ kính, chữ và nút vẫn hiển thị bình thường. Thay đổi hiện ngay, không cần bấm Lưu.'}" />
+                            <ToggleSwitch Visibility="{x:Bind Vm.ShowWindowBackground, Mode=OneWay}" Header="{StaticResource 'Chế độ ảnh nền'}" OnContent="{StaticResource 'Phát ảnh trong thư mục'}" OffContent="{StaticResource 'Ảnh tĩnh'}"
+                                          IsOn="{x:Bind Vm.IsBackgroundSlideshow, Mode=TwoWay}" />
+                            <StackPanel Spacing="4" Visibility="{x:Bind Vm.ShowBackgroundStaticFields, Mode=OneWay}">
+                                <TextBlock Text="{StaticResource 'Đường dẫn ảnh hoặc video'}" Foreground="{ThemeResource LgInkBrush}" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Text="{x:Bind Vm.Background, Mode=TwoWay}" PlaceholderText="{StaticResource 'Chưa chọn...'}" />
+                                    <Button Style="{StaticResource LgPillButton}" Grid.Column="1" Content="{StaticResource 'Chọn...'}" Margin="8,0,0,0" Command="{x:Bind Vm.PickBackgroundCommand}" />
+                                </Grid>
+                            </StackPanel>
+                            <StackPanel Spacing="10" Visibility="{x:Bind Vm.ShowBackgroundSlideshowFields, Mode=OneWay}">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="{StaticResource 'Thư mục ảnh nền'}" Foreground="{ThemeResource LgInkBrush}" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Grid.Column="0" Text="{x:Bind Vm.BackgroundFolder, Mode=TwoWay}" PlaceholderText="{StaticResource 'Chưa chọn...'}" />
+                                        <Button Style="{StaticResource LgPillButton}" Grid.Column="1" Content="{StaticResource 'Chọn...'}" Margin="8,0,0,0" Command="{x:Bind Vm.PickBackgroundFolderCommand}" />
+                                    </Grid>
+                                    <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                               Text="{StaticResource 'Chỉ lấy ảnh VÀ VIDEO nằm TRỰC TIẾP trong thư mục này (.png/.jpg/.jpeg/.webp/.bmp/.mp4/.webm/.mov) — tệp trong thư mục con KHÔNG được phát.'}" />
+                                </StackPanel>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Foreground="{ThemeResource LgInkBrush}">
+                                        <Run Text="{StaticResource 'Thời gian chuyển ảnh nền: '}" /><Run Text="{x:Bind Vm.BackgroundIntervalSeconds, Mode=OneWay}" /><Run Text="{StaticResource ' giây'}" />
+                                    </TextBlock>
+                                    <Slider Minimum="2" Maximum="300" StepFrequency="1" Value="{x:Bind Vm.BackgroundIntervalSeconds, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Spacing="4">
+                                    <ToggleSwitch Header="{StaticResource 'Thứ tự ảnh nền'}" OnContent="{StaticResource 'Ngẫu nhiên'}" OffContent="{StaticResource 'Lần lượt'}"
+                                                  IsOn="{x:Bind Vm.BackgroundRandomOrder, Mode=TwoWay}" />
+                                </StackPanel>
+                                <CheckBox Content="{StaticResource 'Chỉ chuyển ảnh nền khi Launcher thu nhỏ / ẩn xuống khay'}"
+                                          IsChecked="{x:Bind Vm.BackgroundOnlyWhenMinimized, Mode=TwoWay}" />
+                                <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                           Text="{StaticResource 'Bật: ảnh nền lặng lẽ đổi trong lúc Launcher đang thu nhỏ/ẩn (khi không ai xem) — mỗi lần mở Launcher lên sẽ thấy ngay một ảnh mới với hiệu ứng chuyển ảnh.'}" />
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="{StaticResource 'Hiệu ứng chuyển ảnh nền'}" Foreground="{ThemeResource LgInkBrush}" />
+                                    <ComboBox HorizontalAlignment="Stretch"
+                                              ItemsSource="{x:Bind Vm.TransitionEffectOptions}"
+                                              SelectedIndex="{x:Bind Vm.BackgroundTransitionIndex, Mode=TwoWay}" />
+                                </StackPanel>
+                            </StackPanel>
+                            <!-- Tạm dừng video: đặt NGOÀI khối "chế độ ảnh nền" vì áp dụng
+                                 cho video nền, kể cả khi nền là ảnh tĩnh. Video thẻ khởi chạy
+                                 đã bỏ nên chỉ còn video nền launcher. -->
+                            <StackPanel Spacing="4">
+                                <CheckBox Content="{StaticResource 'Tạm dừng video khi launcher thu nhỏ xuống khay hoặc chạy ngầm'}"
+                                          IsChecked="{x:Bind Vm.PauseVideoWhenHidden, Mode=TwoWay}" />
+                                <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                           Text="{StaticResource 'Áp dụng cho video nền launcher. Tắt để video nền vẫn chạy tiếp khi launcher đang ẩn trong khay (tốn CPU hơn).'}" />
+                            </StackPanel>
+                        </StackPanel>
+                        <!-- Độ đục của lớp kính Liquid Glass -->
+                        <StackPanel Spacing="4">
+                            <TextBlock Foreground="{ThemeResource LgInkBrush}">
+                                <Run Text="{StaticResource 'Độ đục của kính: '}" /><Run Text="{x:Bind Vm.GlassOpacityPercent, Mode=OneWay}" /><Run Text="%" />
+                            </TextBlock>
+                            <Slider Minimum="0" Maximum="200" StepFrequency="5"
+                                    Value="{x:Bind Vm.GlassOpacityPercent, Mode=TwoWay}" />
+                            <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                       Text="{StaticResource 'Chỉnh độ trong của mọi thẻ kính (thanh menu, thẻ nội dung, hero). 0% = kính trong hoàn toàn, 100% = mặc định, 200% = đục gấp đôi cho dễ đọc chữ khi ảnh nền rối. Thay đổi hiện ngay, không cần bấm Lưu.'}" />
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <CheckBox Content="{StaticResource 'Tự động chọn màu chữ (đen/trắng) theo ảnh nền'}"
+                                      IsChecked="{x:Bind Vm.AutoThemeFromBackground, Mode=TwoWay}" />
+                            <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                       Text="{StaticResource 'Launcher đo độ sáng trung bình của ảnh nền: nền sáng thì dùng chữ đen + kính trắng, nền tối thì dùng chữ trắng + kính đen. Bấm nút Đổi sáng/tối ở sidebar sẽ tắt chế độ này và chuyển sang chọn tay.'}" />
+                        </StackPanel>
+                        <TextBlock Text="{StaticResource 'Tab Khởi chạy có bố cục kính mờ: thẻ hero (ảnh riêng, có thể bật chế độ xoay vòng) + GHIM NHÂN VẬT + LỖI GẦN ĐÂY + MẠNG XÃ HỘI + MOD GẦN ĐÂY (tối đa 20 mod) + NHẬT KÝ. Bấm &quot;🎨 Tùy chỉnh giao diện&quot; ở thanh trạng thái dưới cùng để mở CỬA SỔ tuỳ chỉnh (kéo được, luôn nổi, không che nội dung): kéo mép đổi cỡ thẻ, đổi độ dày/màu viền, chỉnh độ mờ kính — kể cả thẻ DANH SÁCH TAB (khóa vị trí/tỉ lệ) — và kéo đổi vị trí nút Bắt đầu Game / khu chữ Genshin.'}"
+                                   Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel x:Name="LaunchPanel" Spacing="18" Visibility="Collapsed">
+                        <CheckBox Content="{StaticResource 'Thu nhỏ xuống Tray sau khi vào game'}" IsChecked="{x:Bind Vm.MinimizeToTray, Mode=TwoWay}" />
+                        <StackPanel Spacing="4">
+                            <TextBlock Foreground="{ThemeResource LgInkBrush}">
+                                <Run Text="{StaticResource 'Độ trễ giữa Loader và Game: '}" /><Run Text="{x:Bind Vm.LaunchDelay, Mode=OneWay}" /><Run Text="{StaticResource ' ms'}" />
+                            </TextBlock>
+                            <Slider Minimum="1000" Maximum="2000" StepFrequency="100" Value="{x:Bind Vm.LaunchDelay, Mode=TwoWay}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel x:Name="AppOpsPanel" Spacing="18" Visibility="Collapsed">
+                        <CheckBox Content="{StaticResource 'Khởi chạy cùng Windows'}" IsChecked="{x:Bind Vm.RunAtWindowsStartup, Mode=TwoWay}" />
+                        <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                   Text="{StaticResource 'Khi bật, launcher sẽ tự chạy mỗi khi đăng nhập Windows và tự thu nhỏ thẳng vào khay hệ thống (icon cạnh đồng hồ) — không mở cửa sổ đầy đủ, không gây vướng màn hình lúc vừa mở máy.'}" />
+                        <CheckBox Content="{StaticResource 'Đóng cửa sổ (nút X) sẽ ẩn xuống khay thay vì thoát hẳn'}" IsChecked="{x:Bind Vm.CloseToTray, Mode=TwoWay}" />
+                        <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                   Text="{StaticResource 'Cần bật để phím tắt gọi launcher bên dưới còn tác dụng sau khi bấm đóng. Muốn thoát hẳn, bấm chuột phải vào icon khay và chọn &quot;Thoát&quot;.'}" />
+                        <CheckBox Content="{StaticResource 'Ghim Launcher luôn trên cùng khi Game đang chạy'}" IsChecked="{x:Bind Vm.AlwaysOnTopWhileGameRunning, Mode=TwoWay}" />
+                        <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                   Text="{StaticResource 'Chỉ áp dụng trong lúc phát hiện tiến trình Game đang chạy — Launcher sẽ không bị Game che khuất. Khi thoát Game, Launcher trở lại bình thường (không còn ghim).'}" />
+                        <CheckBox Content="{StaticResource 'Ép cửa sổ Game chạy chế độ Windowed Borderless (không viền, chiếm nguyên màn hình)'}" IsChecked="{x:Bind Vm.BorderlessWhileGameRunning, Mode=TwoWay}" />
+                        <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                   Text="{StaticResource 'Cực kỳ quan trọng cho phím tắt gọi Launcher trong game: khi bật, Launcher tự bỏ viền title bar của cửa sổ Game để game ở dạng &quot;fullscreen giả&quot; — như thế nhấp/gõ vào Launcher (kể cả Alt+Tab) game không bị thu nhỏ hoặc văng. Game Fullscreen Độc quyền thật sự luôn bị Windows thu nhỏ khi mất focus, không tool nào né được.'}" />
+                        <StackPanel Spacing="4" Margin="0,4,0,0">
+                            <TextBlock Text="{StaticResource 'Khóa kích thước / tỉ lệ cửa sổ'}" Foreground="{ThemeResource LgInkBrush}" />
+                            <ComboBox HorizontalAlignment="Stretch"
+                                      SelectedIndex="{x:Bind Vm.WindowSizeModeIndex, Mode=TwoWay}">
+                                <ComboBoxItem Content="{StaticResource 'Không khóa — tự do chỉnh (chỉ nhớ trong phiên)'}" />
+                                <ComboBoxItem Content="{StaticResource 'Khóa theo tỉ lệ màn hình'}" />
+                                <ComboBoxItem Content="{StaticResource 'Ghim kích thước hiện tại'}" />
+                            </ComboBox>
+                            <StackPanel Spacing="4" Visibility="{x:Bind Vm.ShowRatioPicker, Mode=OneWay}">
+                                <TextBlock Text="{StaticResource 'Tỉ lệ cửa sổ'}" Foreground="{ThemeResource LgInkBrush}" />
+                                <ComboBox HorizontalAlignment="Stretch"
+                                          ItemsSource="{x:Bind Vm.WindowRatioOptions}"
+                                          SelectedIndex="{x:Bind Vm.WindowRatioIndex, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Spacing="4" Visibility="{x:Bind Vm.ShowPinControls, Mode=OneWay}">
+                                <Button Style="{StaticResource LgPillButton}" Content="{StaticResource '📌 Ghim kích thước cửa sổ hiện tại'}"
+                                        HorizontalAlignment="Left" Command="{x:Bind Vm.PinCurrentWindowSizeCommand}" />
+                                <TextBlock Text="{x:Bind Vm.PinnedSizeText, Mode=OneWay}" Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                       Text="{StaticResource 'Launcher sẽ dùng đúng tỉ lệ / kích thước đã chọn mỗi lần mở, và tự trở lại đúng như vậy khi hiện lại từ khay hoặc khỏi thu nhỏ. Chế độ &quot;Ghim&quot; giữ nguyên cả sau khi thoát hẳn launcher; 2 chế độ còn lại reset khi thoát hẳn. Nhớ bấm &quot;💾 Lưu cài đặt&quot;.'}" />
+                        </StackPanel>
+                        <StackPanel Spacing="4" Margin="0,4,0,0">
+                            <TextBlock Text="{StaticResource 'Phím tắt gọi Launcher (tối đa tổ hợp 4 phím, vd. Ctrl + Shift + F)'}" Foreground="{ThemeResource LgInkBrush}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Button Style="{StaticResource LgPillButton}" Grid.Column="0" x:Name="HotkeyRecorderButton"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        Background="{ThemeResource LgCardAcrylic}" BorderBrush="{ThemeResource LgFieldStrokeBrush}" BorderThickness="2" Padding="10,6"
+                                        GotFocus="HotkeyRecorderButton_GotFocus" LostFocus="HotkeyRecorderButton_LostFocus"
+                                        KeyDown="HotkeyRecorderButton_KeyDown" KeyUp="HotkeyRecorderButton_KeyUp">
+                                    <TextBlock Text="{x:Bind Vm.HotkeyDisplayText, Mode=OneWay}" Foreground="{ThemeResource LgInkBrush}" />
+                                </Button>
+                                <Button Style="{StaticResource LgPillButton}" Grid.Column="1" Content="{StaticResource 'Xoá'}" Margin="8,0,0,0" Command="{x:Bind Vm.ClearHotkeyCommand}" />
+                                <ToggleSwitch Grid.Column="2" Margin="8,0,0,0" OnContent="{StaticResource 'Bật'}" OffContent="{StaticResource 'Tắt'}"
+                                              IsOn="{x:Bind Vm.HotkeyEnabled, Mode=TwoWay}" />
+                            </Grid>
+                            <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                       Text="{StaticResource 'Bấm vào ô rồi nhấn tổ hợp phím mong muốn (kể cả khi Launcher đang ẩn xuống khay, phím tắt vẫn hoạt động trên toàn hệ thống). Tránh dùng Space/Enter/Tab làm phím chính vì các phím này có thể bị nút bấm giữ lại. Nhớ bấm &quot;💾 Lưu cài đặt&quot; để áp dụng.'}" />
+                        </StackPanel>
+                        <StackPanel Spacing="4" Margin="0,4,0,0">
+                            <TextBlock Text="{StaticResource 'Phím tắt gọi Launcher CHỈ TRONG GAME'}" Foreground="{ThemeResource LgInkBrush}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Button Style="{StaticResource LgPillButton}" Grid.Column="0" x:Name="InGameHotkeyRecorderButton"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        Background="{ThemeResource LgCardAcrylic}" BorderBrush="{ThemeResource LgFieldStrokeBrush}" BorderThickness="2" Padding="10,6"
+                                        GotFocus="InGameHotkeyRecorderButton_GotFocus" LostFocus="InGameHotkeyRecorderButton_LostFocus"
+                                        KeyDown="InGameHotkeyRecorderButton_KeyDown" KeyUp="InGameHotkeyRecorderButton_KeyUp">
+                                    <TextBlock Text="{x:Bind Vm.InGameHotkeyDisplayText, Mode=OneWay}" Foreground="{ThemeResource LgInkBrush}" TextTrimming="CharacterEllipsis" />
+                                </Button>
+                                <Button Style="{StaticResource LgPillButton}" Grid.Column="1" Content="{StaticResource 'Xoá'}" Margin="8,0,0,0" Command="{x:Bind Vm.ClearInGameHotkeyCommand}" />
+                                <ToggleSwitch Grid.Column="2" Margin="8,0,0,0" OnContent="{StaticResource 'Bật'}" OffContent="{StaticResource 'Tắt'}"
+                                              IsOn="{x:Bind Vm.InGameHotkeyEnabled, Mode=TwoWay}" />
+                            </Grid>
+                            <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                       Text="{StaticResource 'Phím tắt riêng, CHỈ có tác dụng khi cửa sổ Game đang ở foreground: bấm trong game thì Launcher hiện đè lên game (không giành focus nên game không bị thu nhỏ), bấm lần nữa thì ẩn đi. Ở ngoài game phím này không làm gì cả. Bắt buộc phải có ít nhất 1 phím bổ trợ (Ctrl/Alt/Shift/Win) để không lỡ bấm nhầm lúc đang chơi. Nhớ bấm &quot;💾 Lưu cài đặt&quot; để áp dụng.'}" />
+                        </StackPanel>
+                        <StackPanel Spacing="4" Margin="0,4,0,0">
+                            <CheckBox Content="{StaticResource 'Tải sẵn toàn bộ giao diện vào RAM (dành cho máy khoẻ)'}"
+                                      IsChecked="{x:Bind Vm.PreloadAllPages, Mode=TwoWay}" />
+                            <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                       Text="{StaticResource 'Bật lên launcher sẽ dựng sẵn cây giao diện của TẤT CẢ các tab ngay khi mở, thay vì chỉ dựng khi bấm vào tab. Chuyển tab sẽ tức thì vì không phải dựng lại XAML — nhưng launcher sẽ chiếm nhiều RAM hơn. Tắt nếu máy yếu hoặc thiếu RAM.'}" />
+                        </StackPanel>
+                        <StackPanel Spacing="4" Margin="0,4,0,0">
+                            <TextBlock Text="{StaticResource 'Số tab giữ trong RAM (mỗi tab chỉ dựng giao diện đúng một lần)'}" Foreground="{ThemeResource LgInkBrush}" />
+                            <ComboBox HorizontalAlignment="Stretch"
+                                      IsEnabled="{x:Bind Vm.ShowPageCacheSize, Mode=OneWay}"
+                                      ItemsSource="{x:Bind Vm.PageCacheSizeOptions}"
+                                      SelectedIndex="{x:Bind Vm.PageCacheSizeIndex, Mode=TwoWay}" />
+                            <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                       Text="{StaticResource 'Mỗi tab được dựng đúng MỘT lần rồi giữ nguyên cây giao diện trong RAM nên chuyển tab không còn dựng lại XAML — hết giật. Muốn tiết kiệm RAM thì giảm con số này: tab bị loại khỏi bộ nhớ sẽ được dựng lại khi bấm lại vào nó.'}" />
+                        </StackPanel>
+                        <StackPanel Spacing="4" Margin="0,4,0,0">
+                            <TextBlock Text="{StaticResource 'Cập nhật Launcher'}" Foreground="{ThemeResource LgInkBrush}" />
+                            <Button Style="{StaticResource LgPrimaryButton}" Content="{StaticResource '🔍 Kiểm Tra Update'}" HorizontalAlignment="Left"
+                                   
+                                    Click="CheckUpdateButton_Click" />
+                            <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                       Text="{StaticResource 'Kiểm tra phiên bản launcher hiện tại với bản mới nhất trên GitHub Releases. Nếu có bản mới sẽ hiện hộp thoại «⚡ Update Ngay / 🔕 Đóng 24h / Đóng» (bấm Update Ngay: launcher đóng hẳn và mở «HoYo Launcher Update» — tại đó tải bản mới nhất từ GitHub hoặc kéo thả file .zip thủ công); nếu đã là mới nhất sẽ báo «Không có Update mới». Kiểm tra cũng tự chạy mỗi lần mở launcher và mỗi 24h.'}" />
+                        </StackPanel>
+                        <StackPanel Spacing="4" Margin="0,8,0,0">
+                            <TextBlock Text="{StaticResource 'Cập nhật trình Update'}" Foreground="{ThemeResource LgInkBrush}" />
+                            <Button Style="{StaticResource LgPillButton}" Content="{StaticResource '⬆️ Cập nhật trình Update'}" HorizontalAlignment="Left"
+                                    Background="{ThemeResource LgCardAcrylic}" BorderBrush="{ThemeResource LgFieldStrokeBrush}" BorderThickness="2" Padding="10,6"
+                                    Click="CheckUpdaterUpdateButton_Click" />
+                            <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                       Text="{StaticResource 'Tải gói «Launcher Update.zip» từ GitHub (cùng repo với update launcher) rồi XÓA THAY riêng 2 đích của trình cập nhật: file &quot;launcher Update.exe&quot; ở thư mục gốc + thư mục &quot;System\\Update&quot; — thay vì thay cả thư mục System như luồng update launcher. Launcher không bị đụng tới nên KHÔNG cần khởi động lại. Hộp thoại cho đối chiếu phiên bản đang cài ↔ trong gói trước khi cài; trình Update đang mở thì phải đóng trước.'}" />
+                        </StackPanel>
+                         <StackPanel Spacing="4" Margin="0,8,0,0">
+                            <TextBlock Text="{StaticResource 'Sao lưu datalauncher.json ra thư mục (ổ đám mây cũng được)'}" Foreground="{ThemeResource LgInkBrush}" />
+                            <CheckBox Content="{StaticResource 'Tự động sao lưu sau 24 giờ nếu file có thay đổi (không đổi thì bỏ qua)'}"
+                                      IsChecked="{x:Bind Vm.FolderAutoBackup, Mode=TwoWay}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Style="{StaticResource LgPillButton}" Content="{StaticResource '📁 Chọn thư mục sao lưu...'}"
+                                        HorizontalAlignment="Left"
+                                        IsEnabled="{x:Bind Vm.BackupIdle, Mode=OneWay}"
+                                        Command="{x:Bind Vm.FolderBackupPickCommand}" />
+                                <Button Style="{StaticResource LgPillButton}" Content="{StaticResource '☁️ Sao lưu ngay'}"
+                                        HorizontalAlignment="Left"
+                                        IsEnabled="{x:Bind Vm.BackupIdle, Mode=OneWay}"
+                                        Command="{x:Bind Vm.FolderBackupNowCommand}" />
+                            </StackPanel>
+                            <TextBox Text="{x:Bind Vm.FolderBackupPath, Mode=OneWay}" IsReadOnly="True"
+                                     PlaceholderText="{StaticResource 'C:\\...\\HoYo Backup — hoặc G:\\ (Google Drive), OneDrive, Dropbox...'}" />
+                            <TextBlock Text="{x:Bind Vm.FolderBackupStatusText, Mode=OneWay}" Foreground="{ThemeResource LgAccentBrush}" FontSize="12" TextWrapping="Wrap" />
+                            <TextBlock Foreground="{ThemeResource LgInk3Brush}" FontSize="11" TextWrapping="Wrap"
+                                       Text="{StaticResource 'Chọn thư mục bất kỳ trên máy bằng hộp thoại kiểm soát sẵn của Windows — kể cả ổ đám mây đã cài sẵn (Google Drive (G:), OneDrive, Dropbox...) để bản sao tự lên đám mây theo ứng dụng đám mây đó. File sao lưu «datalauncher-launcher-backup.json» sẽ nằm trong thư mục đó. Tự động: sau 24 giờ, chỉ sao lưu khi datalauncher.json có thay đổi. Nhớ bấm «💾 Lưu cài đặt».'}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel x:Name="DevPanel" Spacing="18" Visibility="Collapsed">
+                        <Grid>
+                            <StackPanel x:Name="DevContent" Spacing="18" Opacity="0.14" IsHitTestVisible="False">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="{StaticResource 'Tên phiên bản hiển thị'}" Foreground="{ThemeResource LgInk2Brush}"
+                                               FontSize="13" FontWeight="SemiBold" />
+                                    <TextBox x:Name="DevVersionBox" PlaceholderText="{StaticResource 'vd: v2.1.02 — để trống = dùng phiên bản build'}" />
+                                    <TextBlock FontSize="11" Foreground="{ThemeResource LgInk3Brush}" TextWrapping="Wrap"
+                                               Text="{StaticResource 'Hiện ở tiêu đề cửa sổ và thanh điều hướng bên trái; lưu là thấy ngay, KHÔNG cần build lại app. Nút &quot;Kiểm tra Update&quot; vẫn so bằng phiên bản build thật nên không bị lệch kiểm tra update.'}" />
+                                </StackPanel>
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="{StaticResource 'Link kiểm tra &amp; tải ORFix'}" Foreground="{ThemeResource LgInk2Brush}"
+                                               FontSize="13" FontWeight="SemiBold" />
+                                    <TextBlock FontSize="11" Foreground="{ThemeResource LgInk3Brush}" TextWrapping="Wrap"
+                                               Text="{StaticResource 'ORFix.ini / ORFixAPI.ini do repo LeoTools phát hành; launcher tự tải về thư mục Mods mỗi ngày. 2 link dưới để admin mở nhanh khi kiểm tra bản mới rồi điều chỉnh URL tải nếu repo đổi chỗ.'}" />
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="{StaticResource 'Link KIỂM TRA (file thô ORFix.ini)'}" Foreground="{ThemeResource LgInkBrush}" />
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Grid.Column="0" x:Name="DevOrfixCheckBox" PlaceholderText="{StaticResource 'https://...'}" />
+                                            <Button Style="{StaticResource LgPillButton}" Grid.Column="1" Margin="8,0,0,0" Content="{StaticResource '🌐 Mở'}" Click="OpenOrfixCheck_Click" />
+                                        </Grid>
+                                    </StackPanel>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="{StaticResource 'Link TẢI ORFix'}" Foreground="{ThemeResource LgInkBrush}" />
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Grid.Column="0" x:Name="DevOrfixDownloadBox" PlaceholderText="{StaticResource 'https://...'}" />
+                                            <Button Style="{StaticResource LgPillButton}" Grid.Column="1" Margin="8,0,0,0" Content="{StaticResource '🌐 Mở'}" Click="OpenOrfixDownload_Click" />
+                                        </Grid>
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="{StaticResource 'Link file THÔNG BÁO quan trọng'}" Foreground="{ThemeResource LgInk2Brush}"
+                                               FontSize="13" FontWeight="SemiBold" />
+                                    <TextBlock FontSize="11" Foreground="{ThemeResource LgInk3Brush}" TextWrapping="Wrap"
+                                               Text="{StaticResource 'Mỗi lần mở launcher (và mỗi chu kỳ quét 24h) launcher tải file tại link này: file TRỐNG (hoặc không tải được) = KHÔNG có thông báo, không hiện gì; file CÓ nội dung = hiện hộp thoại &quot;📢 THÔNG BÁO QUAN TRỌNG&quot; với 2 nút «Đóng» và «Đóng đến khi có thông báo mới nhất» (nội dung GIỐNG HỆT bản người dùng đã đóng theo nút này sẽ không hiện lại nữa; admin sửa file dù 1 ký tự là hiện lại). Mặc định là file &quot;THÔNG BÁO&quot; ở gốc repo launcher (raw GitHub). Để trống ô = rơi về link mặc định; đổi sang link raw khác (repo / nhánh / gist) là áp dụng ngay lần kiểm tra sau, không cần build lại.'}" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Grid.Column="0" x:Name="DevNoticeUrlBox" PlaceholderText="{StaticResource 'https://raw.githubusercontent.com/...'}" />
+                                        <Button Style="{StaticResource LgPillButton}" Grid.Column="1" Margin="8,0,0,0" Content="{StaticResource '🌐 Mở'}" Click="OpenNoticeUrl_Click" />
+                                        <Button Style="{StaticResource LgPillButton}" Grid.Column="2" Margin="8,0,0,0" Content="{StaticResource '🔍 Kiểm tra nội dung'}" Click="CheckNoticeContent_Click" />
+                                    </Grid>
+                                </StackPanel>
+                                <StackPanel Spacing="12">
+                                    <TextBlock Text="{StaticResource 'Viền: icon nhân vật / thẻ card mod / các mod'}"
+                                               Foreground="{ThemeResource LgInk2Brush}" FontSize="13" FontWeight="SemiBold" />
+                                    <TextBlock FontSize="11" Foreground="{ThemeResource LgInk3Brush}" TextWrapping="Wrap"
+                                               Text="{StaticResource 'Màu để TRỐNG = giữ màu mặc định (ô có mod bật thì viền xanh, tắt thì xám; 2 thẻ lớn theo theme kính). Đổi rồi bấm Lưu, mở lại tab Nhân vật/Vũ khí/Hiệu ứng là thấy.'}" />
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="{StaticResource '① Icon nhân vật (ô 108×132)'}" Foreground="{ThemeResource LgInkBrush}" />
+                                        <TextBlock x:Name="DevEntityBorderValueText" Text="{StaticResource '2 px'}" FontSize="11"
+                                                   Foreground="{ThemeResource LgInk3Brush}" />
+                                        <Slider x:Name="DevEntityBorderSlider" Minimum="0" Maximum="6" StepFrequency="0.5"
+                                                Value="2" ValueChanged="DevBorder_ValueChanged" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Text="{StaticResource 'Màu viền:'}" FontSize="12" VerticalAlignment="Center"
+                                                       Foreground="{ThemeResource LgInk2Brush}" />
+                                            <TextBox x:Name="DevEntityColorBox" Width="180" PlaceholderText="{StaticResource '#RRGGBB (trống = mặc định)'}"
+                                                     TextChanged="DevColor_TextChanged" />
+                                            <Rectangle x:Name="DevEntityColorPreview" Width="36" Height="20" RadiusX="5" RadiusY="5"
+                                                       Fill="#33FFFFFF" Stroke="{ThemeResource LgFieldStrokeBrush}" StrokeThickness="1" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="{StaticResource '③ Các mod (từng ô mod trong danh sách)'}" Foreground="{ThemeResource LgInkBrush}" />
+                                        <TextBlock x:Name="DevModItemBorderValueText" Text="{StaticResource '2 px'}" FontSize="11"
+                                                   Foreground="{ThemeResource LgInk3Brush}" />
+                                        <Slider x:Name="DevModItemBorderSlider" Minimum="0" Maximum="6" StepFrequency="0.5"
+                                                Value="2" ValueChanged="DevBorder_ValueChanged" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Text="{StaticResource 'Màu viền:'}" FontSize="12" VerticalAlignment="Center"
+                                                       Foreground="{ThemeResource LgInk2Brush}" />
+                                            <TextBox x:Name="DevModItemColorBox" Width="180" PlaceholderText="{StaticResource '#RRGGBB (trống = mặc định)'}"
+                                                     TextChanged="DevColor_TextChanged" />
+                                            <Rectangle x:Name="DevModItemColorPreview" Width="36" Height="20" RadiusX="5" RadiusY="5"
+                                                       Fill="#33FFFFFF" Stroke="{ThemeResource LgFieldStrokeBrush}" StrokeThickness="1" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="{StaticResource 'Chu kỳ quét định kỳ của launcher'}" Foreground="{ThemeResource LgInk2Brush}"
+                                               FontSize="13" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="DevIntervalValueText" Text="{StaticResource '24 giờ'}" FontSize="11"
+                                               Foreground="{ThemeResource LgInk3Brush}" />
+                                    <Slider x:Name="DevIntervalSlider" Minimum="1" Maximum="72" StepFrequency="1"
+                                            Value="24" ValueChanged="DevInterval_ValueChanged" />
+                                    <TextBlock FontSize="11" Foreground="{ThemeResource LgInk3Brush}" TextWrapping="Wrap"
+                                               Text="{StaticResource 'Chu kỳ quét tổng (kiểm tra bản cập nhật, ORFix, đồng bộ mod). KHÔNG phải chu kỳ điểm danh: điểm danh HoYoLAB nay chạy theo ngày của HoYoLAB — bắt đầu lúc 05:00 sáng, tự nhận diện ngày mới và thử lại mỗi 30 phút nếu chưa điểm.'}" />
+                                </StackPanel>
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="{StaticResource 'Chu kỳ làm mới tab Admin [Quản trị viên]'}" Foreground="{ThemeResource LgInk2Brush}"
+                                               FontSize="13" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="DevProfileRefreshValueText" Text="{StaticResource '60 phút'}" FontSize="11"
+                                               Foreground="{ThemeResource LgInk3Brush}" />
+                                    <Slider x:Name="DevProfileRefreshSlider" Minimum="5" Maximum="180" StepFrequency="5"
+                                            Value="60" ValueChanged="DevInterval_ValueChanged" />
+                                    <TextBlock FontSize="11" Foreground="{ThemeResource LgInk3Brush}" TextWrapping="Wrap"
+                                               Text="{StaticResource 'Tab Admin CHỈ tự gọi API khi dữ liệu đã quá chu kỳ này hoặc khi bấm 🔄 Làm mới — quay lại tab không gọi API nữa. Timer nền cũng chạy theo đúng chu kỳ này.'}" />
+                                </StackPanel>
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="{StaticResource 'Chu kỳ làm mới Nhân vật / Vũ khí (tab Cơ sở dữ liệu)'}"
+                                               Foreground="{ThemeResource LgInk2Brush}"
+                                               FontSize="13" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="DevInventoryRefreshValueText" Text="{StaticResource '24 giờ'}" FontSize="11"
+                                               Foreground="{ThemeResource LgInk3Brush}" />
+                                    <Slider x:Name="DevInventoryRefreshSlider" Minimum="1" Maximum="72" StepFrequency="1"
+                                            Value="24" ValueChanged="DevInterval_ValueChanged" />
+                                    <TextBlock FontSize="11" Foreground="{ThemeResource LgInk3Brush}" TextWrapping="Wrap"
+                                               Text="{StaticResource 'Áp dụng cho phần «Nhân vật» / «Vũ khí» của tab Cơ sở dữ liệu (đọc từ tài khoản HoYoLAB). CHỈ gọi API khi dữ liệu đã quá chu kỳ này hoặc khi bấm 🔄 Làm mới — đổi bộ lọc hoặc quay lại tab không gọi API nữa. Mặc định 24 giờ vì bộ sưu tập đổi rất ít (chỉ thêm khi có banner mới). Phần «Nguyên liệu theo ngày» không dùng chu kỳ này: nó tự tải lại 05:00 mỗi ngày.'}" />
+                                </StackPanel>
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="{StaticResource 'Chu kỳ làm mới Túi Đồ (tab Cơ sở dữ liệu)'}"
+                                               Foreground="{ThemeResource LgInk2Brush}"
+                                               FontSize="13" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="DevBagRefreshValueText" Text="{StaticResource '30 phút'}" FontSize="11"
+                                               Foreground="{ThemeResource LgInk3Brush}" />
+                                    <Slider x:Name="DevBagRefreshSlider" Minimum="5" Maximum="180" StepFrequency="5"
+                                            Value="30" ValueChanged="DevInterval_ValueChanged" />
+                                    <TextBlock FontSize="11" Foreground="{ThemeResource LgInk3Brush}" TextWrapping="Wrap"
+                                               Text="{StaticResource 'Áp dụng cho nội dung «Túi Đồ» (nguyên liệu / khoáng vật / đặc sản...) — số liệu do HoYoLAB tự đồng bộ từ game với độ trễ khoảng 10 phút nên chu kỳ ngắn cũng không lấy thêm được gì, 30 phút là vừa. CHỈ gọi API khi dữ liệu đã quá chu kỳ này hoặc khi bấm 🔄 Làm mới — đổi danh mục, đổi máy chủ hoặc quay lại tab không gọi API. Chọn máy chủ (Asia / America / Europe / TW-HK-MO) nằm ngay trong tab Cơ sở dữ liệu.'}" />
+                                </StackPanel>
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="{StaticResource 'Đổi tên các tab trên thanh điều hướng'}"
+                                               Foreground="{ThemeResource LgInk2Brush}"
+                                               FontSize="13" FontWeight="SemiBold" />
+                                    <TextBlock FontSize="11" Foreground="{ThemeResource LgInk3Brush}" TextWrapping="Wrap"
+                                               Text="{StaticResource 'Tên riêng chỉ áp dụng cho ngôn ngữ đang mở lúc lưu. Ngôn ngữ khác dùng bản dịch của tên tab gốc. Để trống ô nào thì tab đó dùng tên mặc định đã dịch; bấm Lưu là thấy ngay trên thanh điều hướng bên trái (KHÔNG cần build lại app). Tên ghi vào devsettings.json nên đi kèm bản update.'}" />
+                                    <Grid x:Name="DevTabNameGrid" ColumnSpacing="12" RowSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                    </Grid>
+                                    <Button Style="{StaticResource LgPillButton}" Content="{StaticResource '↺ Đặt lại toàn bộ tên mặc định'}" Click="DevResetTabNames_Click" />
+                                </StackPanel>
+                                <StackPanel Spacing="6">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Style="{StaticResource LgPrimaryButton}" Content="{StaticResource '💾 Lưu cấu hình nhà phát triển'}"
+                                               
+                                                Click="SaveDevButton_Click" />
+                                        <Button Style="{StaticResource LgPillButton}" Content="{StaticResource '🔒 Khóa lại'}" Click="DevLockAgainButton_Click" />
+                                    </StackPanel>
+                                    <TextBlock x:Name="DevSaveStatus" FontSize="11" TextWrapping="Wrap"
+                                               Foreground="{ThemeResource LgAccentBrush}" />
+                                    <TextBlock x:Name="DevPathText" FontSize="10" TextWrapping="Wrap"
+                                               Foreground="{ThemeResource LgInk3Brush}" />
+                                </StackPanel>
+                            </StackPanel>
+                            <Border x:Name="DevLockOverlay" Margin="0,36,0,0" VerticalAlignment="Top"
+                                    HorizontalAlignment="Center" MaxWidth="440"
+                                    Background="{ThemeResource LgCardAcrylic}"
+                                    BorderBrush="{ThemeResource LgFieldStrokeBrush}" BorderThickness="1"
+                                    CornerRadius="16" Padding="26,24">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Text="{StaticResource '🔒 Khu vực dành cho nhà phát triển'}" FontSize="15" FontWeight="SemiBold"
+                                               Foreground="{ThemeResource LgInkBrush}" HorizontalAlignment="Center" />
+                                    <TextBlock FontSize="11" Foreground="{ThemeResource LgInk3Brush}"
+                                               TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center"
+                                               Text="{StaticResource 'Nhập Key để mở khóa. Toàn bộ nội dung bên dưới đang bị làm mờ và vô hiệu hóa.'}" />
+                                    <PasswordBox x:Name="DevKeyBox" PlaceholderText="{StaticResource 'Nhập Key...'}" HorizontalAlignment="Stretch"
+                                                 KeyDown="DevKeyBox_KeyDown" />
+                                    <Button Style="{StaticResource LgPrimaryButton}" Content="{StaticResource '🔓 Mở khóa'}" HorizontalAlignment="Stretch"
+                                           
+                                            Click="DevUnlockButton_Click" />
+                                    <TextBlock x:Name="DevKeyHint" FontSize="11" TextWrapping="Wrap"
+                                               TextAlignment="Center" HorizontalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+                </StackPanel>
+                </ScrollViewer>
+            </controls:GlassCard>
+
+            <controls:GlassCard Grid.Row="2" Padding="16,10">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button Style="{StaticResource LgPrimaryButton}" Content="{StaticResource '💾 Lưu cài đặt'}"
+                            HorizontalAlignment="Left"
+                            Command="{x:Bind Vm.SaveCommand}" />
+                    <TextBlock Grid.Column="1" VerticalAlignment="Center"
+                               Style="{StaticResource LgCaption}"
+                               Text="{StaticResource 'Đổi ngôn ngữ / giao diện áp dụng ngay — các mục còn lại lưu khi bấm nút.'}" />
+                </Grid>
+            </controls:GlassCard>
+        </Grid>
+    </Grid>
+</Page>

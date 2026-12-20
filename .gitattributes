@@ -1,0 +1,31 @@
+* text=auto
+
+# Source code & project files
+*.cs text diff=csharp
+*.xaml text
+*.axaml text
+*.csproj text
+*.props text
+*.targets text
+*.sln text eol=crlf
+*.json text
+*.md text
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.mp4 binary
+*.ttf binary
+*.otf binary
+*.bin binary
+*.moc3 binary
+*.dll binary
+*.exe binary
+*.zip binary
+*.7z binary
+

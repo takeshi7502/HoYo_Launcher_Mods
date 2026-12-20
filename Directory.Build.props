@@ -1,0 +1,23 @@
+<Project>
+  <!--
+    Tự động tìm Microsoft.Build.Packaging.Pri.Tasks.dll từ Visual Studio (2022 / 18)
+    khi chạy `dotnet build` bằng CLI trên các bản .NET SDK thiếu thư mục AppxPackage.
+  -->
+  <PropertyGroup Condition="!Exists('$(MSBuildToolsPath)\Microsoft\VisualStudio\v$(VisualStudioVersion)\AppxPackage\Microsoft.Build.Packaging.Pri.Tasks.dll')">
+    <_VsAppxCandidate1>C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\</_VsAppxCandidate1>
+    <_VsAppxCandidate2>C:\Program Files\Microsoft Visual Studio\2022\Professional\MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\</_VsAppxCandidate2>
+    <_VsAppxCandidate3>C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\</_VsAppxCandidate3>
+    <_VsAppxCandidate4>C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\</_VsAppxCandidate4>
+    <_VsAppxCandidate5>C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Microsoft\VisualStudio\v18.0\AppxPackage\</_VsAppxCandidate5>
+
+    <_VsAppxPackageDir Condition="Exists('$(_VsAppxCandidate1)Microsoft.Build.Packaging.Pri.Tasks.dll')">$(_VsAppxCandidate1)</_VsAppxPackageDir>
+    <_VsAppxPackageDir Condition="'$(_VsAppxPackageDir)' == '' and Exists('$(_VsAppxCandidate2)Microsoft.Build.Packaging.Pri.Tasks.dll')">$(_VsAppxCandidate2)</_VsAppxPackageDir>
+    <_VsAppxPackageDir Condition="'$(_VsAppxPackageDir)' == '' and Exists('$(_VsAppxCandidate3)Microsoft.Build.Packaging.Pri.Tasks.dll')">$(_VsAppxCandidate3)</_VsAppxPackageDir>
+    <_VsAppxPackageDir Condition="'$(_VsAppxPackageDir)' == '' and Exists('$(_VsAppxCandidate4)Microsoft.Build.Packaging.Pri.Tasks.dll')">$(_VsAppxCandidate4)</_VsAppxPackageDir>
+    <_VsAppxPackageDir Condition="'$(_VsAppxPackageDir)' == '' and Exists('$(_VsAppxCandidate5)Microsoft.Build.Packaging.Pri.Tasks.dll')">$(_VsAppxCandidate5)</_VsAppxPackageDir>
+
+    <AppxMSBuildToolsPath Condition="'$(AppxMSBuildToolsPath)' == '' and '$(_VsAppxPackageDir)' != '' and Exists('$(_VsAppxPackageDir)Microsoft.Build.AppxPackage.dll')">$(_VsAppxPackageDir)</AppxMSBuildToolsPath>
+    <PriProjTaskAssembly Condition="'$(PriProjTaskAssembly)' == '' and '$(_VsAppxPackageDir)' != ''">$(_VsAppxPackageDir)Microsoft.Build.Packaging.Pri.Tasks.dll</PriProjTaskAssembly>
+  </PropertyGroup>
+</Project>
+

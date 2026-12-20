@@ -1,0 +1,136 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RootNamespace>HoYoLauncherModsWinUI</RootNamespace>
+    <AssemblyName>HoYoLauncher</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Platforms>x86;x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
+    <UseWinUI>true</UseWinUI>
+    <OutputPath>$(MSBuildProjectDirectory)\bin\</OutputPath>
+    <OutDir>$(MSBuildProjectDirectory)\bin\</OutDir>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+    <AssemblyTitle>HoYo Launcher Mods</AssemblyTitle>
+    <Product>HoYo Launcher Mods</Product>
+    <AssemblyVersion>2.2.01.0</AssemblyVersion>
+    <FileVersion>2.2.01.0</FileVersion>
+    <InformationalVersion>2.2.01</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Platform)'=='x86'">
+    <RuntimeIdentifier>win-x86</RuntimeIdentifier>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Platform)'=='x64'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Platform)'=='ARM64'">
+    <RuntimeIdentifier>win-arm64</RuntimeIdentifier>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.2.0" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.5.240607001" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.22621.3233" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.2.2" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.0" />
+    <PackageReference Include="SharpCompress" Version="1.0.0" />
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="10.0.0" />
+    <!-- Đọc ảnh game từ GPU cho Auto Skip Cốt Truyện (DXGI Desktop Duplication). -->
+    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
+    <PackageReference Include="Vortice.DXGI" Version="3.8.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\HoYoLauncher.PluginContracts\HoYoLauncher.PluginContracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Manifest Include="$(ApplicationManifest)" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Assets\AppIcon.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\AppIcon.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- Ảnh nền mặc định cho người dùng mới / khi đường dẫn ảnh nền bị hỏng
+         (xem Services/DefaultAssets.cs). Ảnh này vẫn được giữ làm nền cho THẺ
+         KHỞI CHẠY (hero) để không phải giải mã video thêm một bản nữa. -->
+    <Content Include="Assets\DefaultBackground.jpg">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- VIDEO nền mặc định của bản phát hành. Đóng gói kèm exe nên người tải
+         launcher lần đầu (chưa có datalauncher.json, hoặc JSON còn trỏ đường dẫn
+         cá nhân của tác giả) vẫn có video ngay, không cần tự chọn file.
+         ResolveBackgroundPath() ưu tiên video này, rồi mới tới ảnh JPG ở trên. -->
+    <Content Include="Assets\DefaultBackgroundVideo.mp4">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- Phông chữ giao diện (Baloo 2, SIL OFL) — nạp bằng ms-appx:///Assets/Fonts/... -->
+    <Content Include="Assets\Fonts\Baloo2.ttf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\Fonts\OFL.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!--
+        Ảnh hướng dẫn cho người mới (xem Views/TutorialGuideWindow.xaml).
+        Mỗi ảnh là một bước trong hướng dẫn, hiện lần lượt kèm nút Quay lại / Kế tiếp.
+    -->
+    <Content Include="Assets\Tutorial\step1-hoyolab-login.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\Tutorial\step2-add-mods.jpg">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\Tutorial\step3-fix-mods.jpg">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\Tutorial\step4-trash.jpg">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\Tutorial\step5-interface.jpg">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\Tutorial\step6-background.jpg">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="devsettings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="i18n\strings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- Thư viện 267 icon vật phẩm + 3 glyph chặn cho Auto Loot (so khớp icon,
+         không phụ thuộc ngôn ngữ). Sinh bằng tools/gen_templates.py. -->
+    <Content Include="Assets\loot_templates.bin">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <EmbeddedResource Include="i18n\strings.json" />
+  </ItemGroup>
+  <!-- Trợ lý kéo-thả chia sẻ mod: project net48 riêng (asInvoker) vì Windows chặn
+       drag-drop trong tiến trình elevated. Build kèm để exe luôn có trong bin. -->
+  <Target Name="BuildShareDragHelper" BeforeTargets="BeforeBuild" Condition="Exists('..\HoYoLauncher.DragHelper\ShareDragHelper.csproj') and ('$(SolutionName)' == '' or '$(SolutionName)' == '*Undefined*') and '$(SkipShareDragHelper)' != 'true'">
+    <MSBuild Projects="..\HoYoLauncher.DragHelper\ShareDragHelper.csproj" Targets="Build" Properties="Configuration=$(Configuration)" RemoveProperties="Platform;RuntimeIdentifier;PlatformTarget;SelfContained;PublishDir" />
+  </Target>
+
+  <!-- Pet Live2D viết bằng C# (Avalonia + OpenGL + Live2DCSharpSDK).
+       Chỉ copy khi publish để bản chạy được tự chứa pet (Live2DPetService tìm
+       thư mục cạnh file exe trước, sau đó mới tới thư mục nguồn). -->
+  <Target Name="CopyLive2DPet" AfterTargets="Publish" Condition="'$(SkipLive2DPet)' != 'true' and Exists('$(MSBuildThisFileDirectory)..\Live2DCSharpPet\Live2DPet\AlyaPet.exe')">
+    <ItemGroup>
+      <Live2DPetFiles Include="$(MSBuildThisFileDirectory)..\Live2DCSharpPet\Live2DPet\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(Live2DPetFiles)" DestinationFolder="$(PublishDir)Live2DPet\%(RecursiveDir)" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="Da copy pet Live2D C# vao $(PublishDir)Live2DPet" />
+  </Target>
+</Project>

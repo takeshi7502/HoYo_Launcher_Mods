@@ -1,0 +1,157 @@
+﻿<Page
+    x:Class="HoYoLauncherModsWinUI.Views.SetupPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:HoYoLauncherModsWinUI.Controls"
+    xmlns:beh="using:HoYoLauncherModsWinUI.Behaviors"
+    Background="Transparent">
+
+    <!--
+        TRANG THIẾT LẬP ĐẦU TIÊN — một thẻ kính lớn giữa khung, chia ba khối:
+        quét tự động · đường dẫn bắt buộc · dữ liệu hiệu ứng.
+    -->
+    <ScrollViewer Padding="18,4,14,12" VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+        <controls:GlassCard MaxWidth="820" HorizontalAlignment="Left" Padding="26,22">
+            <StackPanel MaxWidth="740" HorizontalAlignment="Stretch" Spacing="16">
+
+                <!-- ───── LỜI CHÀO ───── -->
+                <StackPanel Spacing="6">
+                    <TextBlock Text="{StaticResource '👋 Chào mừng bạn đến với HoYo Launcher Mods!'}"
+                               FontSize="26" FontWeight="Bold"
+                               Foreground="{ThemeResource LgInkBrush}" TextWrapping="Wrap" />
+                    <TextBlock Style="{StaticResource LgSub}" FontSize="13"
+                               Text="{StaticResource 'Launcher chưa tìm thấy dữ liệu (file datalauncher.json), nên đây là lần thiết lập đầu tiên của bạn. Hãy khai báo 3 đường dẫn cơ bản bên dưới — ngay khi mở lên, launcher đã tự dò thư mục Data Mods gần nhất trong phạm vi thư mục của launcher và điền sẵn giúp bạn rồi.'}" />
+                    <TextBlock Text="{x:Bind Vm.FamilyScopeText, Mode=OneWay}"
+                               Style="{StaticResource LgHint}"
+                               Foreground="{ThemeResource LgAccentBrush}" />
+                </StackPanel>
+
+                <!-- ───── QUÉT TỰ ĐỘNG ───── -->
+                <Border Style="{StaticResource LgPanel}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{StaticResource 'Quét tự động'}"
+                                   Style="{StaticResource LgCardTitle}" FontSize="14" />
+                        <TextBlock Style="{StaticResource LgHint}"
+                                   Text="{StaticResource 'Quét các thư mục nằm GẦN launcher nhất (trong thư mục mẹ chứa 3DMigoto, Data Mods, HoYo Launcher Mods...) rồi tự điền. Riêng thư mục Game sẽ được tìm ở NGOÀI thư mục mẹ, vì game luôn cài ở chỗ khác. Không tìm thấy thì dùng nút &quot;Chọn...&quot; ở từng ô bên dưới.'}" />
+                        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,2,0,0">
+                            <Button Style="{StaticResource LgPrimaryButton}"
+                                    Content="{StaticResource '🔍 Quét tự động'}"
+                                    Command="{x:Bind Vm.AutoScanCommand}"
+                                    IsEnabled="{x:Bind Vm.CanScan, Mode=OneWay}" />
+                            <ProgressRing Width="22" Height="22"
+                                          IsActive="{x:Bind Vm.IsScanning, Mode=OneWay}"
+                                          Visibility="{x:Bind Vm.IsScanning, Mode=OneWay}" />
+                        </StackPanel>
+                        <TextBlock Text="{x:Bind Vm.ScanStatusText, Mode=OneWay}"
+                                   Style="{StaticResource LgHint}"
+                                   Foreground="{ThemeResource LgAccentBrush}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- ───── ĐƯỜNG DẪN BẮT BUỘC ───── -->
+                <StackPanel Spacing="10">
+                    <TextBlock Text="{StaticResource 'Đường dẫn cơ bản (bắt buộc)'}"
+                               Style="{StaticResource LgSectionLabel}" />
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{StaticResource 'Thư mục Game — GenshinImpact.exe'}"
+                                   FontSize="12.5" Foreground="{ThemeResource LgInkBrush}" />
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{x:Bind Vm.GameExe, Mode=TwoWay}"
+                                     PlaceholderText="{StaticResource 'Chưa chọn — ví dụ D:\\Genshin Impact Game\\GenshinImpact.exe'}" />
+                            <Button Grid.Column="1" Style="{StaticResource LgPillButton}"
+                                    Content="{StaticResource 'Chọn...'}"
+                                    Command="{x:Bind Vm.PickGameExeCommand}" />
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{StaticResource 'Thư mục 3DMigoto (chứa 3DMigoto Loader.exe)'}"
+                                   FontSize="12.5" Foreground="{ThemeResource LgInkBrush}" />
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{x:Bind Vm.MigotoFolder, Mode=OneWay}" IsReadOnly="True"
+                                     PlaceholderText="{StaticResource 'Chưa chọn — bấm &quot;Chọn...&quot; hoặc &quot;Quét tự động&quot;'}" />
+                            <Button Grid.Column="1" Style="{StaticResource LgPillButton}"
+                                    Content="{StaticResource 'Chọn...'}"
+                                    Command="{x:Bind Vm.PickMigotoFolderCommand}" />
+                        </Grid>
+                        <TextBlock Text="{x:Bind Vm.LoaderExe, Mode=OneWay}"
+                                   Style="{StaticResource LgHint}"
+                                   Visibility="{x:Bind Vm.HasLoaderExe, Mode=OneWay}" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{StaticResource 'Thư mục Data Mods (nơi lưu file datalauncher.json)'}"
+                                   FontSize="12.5" Foreground="{ThemeResource LgInkBrush}" />
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{x:Bind Vm.DataPath, Mode=TwoWay}"
+                                     PlaceholderText="{StaticResource 'Chưa chọn — launcher đã tự điền nếu quét thấy'}" />
+                            <Button Grid.Column="1" Style="{StaticResource LgPillButton}"
+                                    Content="{StaticResource 'Chọn...'}"
+                                    Command="{x:Bind Vm.PickDataPathCommand}" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource LgHint}">
+                            <Run Text="{StaticResource 'File dữ liệu datalauncher.json sẽ nằm tại: '}" />
+                            <Run Text="{x:Bind Vm.DataFilePreview, Mode=OneWay}"
+                                 Foreground="{ThemeResource LgAccentBrush}" />
+                            <Run Text="{StaticResource ' — tự đổi theo nếu bạn đổi thư mục Data Mods.'}" />
+                        </TextBlock>
+                    </StackPanel>
+                </StackPanel>
+
+                <Border Style="{StaticResource LgDivider}" />
+
+                <!-- ───── DỮ LIỆU HIỆU ỨNG ───── -->
+                <StackPanel Spacing="8">
+                    <TextBlock Text="{StaticResource 'Dữ liệu hiệu ứng (bắt buộc)'}"
+                               Style="{StaticResource LgSectionLabel}" />
+                    <TextBlock Style="{StaticResource LgHint}"
+                               Text="{StaticResource 'Tab Hiệu Ứng cần bộ dữ liệu đóng gói sẵn (hiệu ứng môi trường, hiệu ứng nhân vật...). Bộ này nặng (~350 MB tải về, ~720 MB sau khi giải nén) nên không kèm trong bản cài — chỉ tải một lần, cần khoảng 1,5 GB trống. Nếu trong Data Mods đã có sẵn thư mục Effects thì bước này được bỏ qua tự động.'}" />
+                    <TextBlock Text="{x:Bind Vm.EffectsSummaryText, Mode=OneWay}"
+                               FontSize="12" Foreground="{ThemeResource LgInkBrush}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button Style="{StaticResource LgPillButton}"
+                                Content="{StaticResource '📦 Tải dữ liệu hiệu ứng bổ sung'}"
+                                Command="{x:Bind Vm.DownloadEffectsCommand}"
+                                IsEnabled="{x:Bind Vm.CanDownloadEffects, Mode=OneWay}" />
+                        <ProgressRing Width="22" Height="22"
+                                      IsActive="{x:Bind Vm.IsDownloadingEffects, Mode=OneWay}"
+                                      Visibility="{x:Bind Vm.IsDownloadingEffects, Mode=OneWay}" />
+                    </StackPanel>
+                    <TextBlock Text="{x:Bind Vm.EffectsStatusText, Mode=OneWay}"
+                               Style="{StaticResource LgHint}"
+                               Foreground="{ThemeResource LgAccentBrush}" />
+                </StackPanel>
+
+                <!-- ───── VÀO LAUNCHER ───── -->
+                <StackPanel Spacing="8" Margin="0,4,0,0">
+                    <TextBlock Style="{StaticResource LgHint}" FontSize="12"
+                               Visibility="{x:Bind Vm.ShowEnterHint, Mode=OneWay}"
+                               Text="{StaticResource '⏳ Cần đủ 3 đường dẫn bên trên VÀ dữ liệu hiệu ứng, nút &quot;Vào Launcher&quot; sẽ hiện ra tại đây.'}" />
+                    <Button Style="{StaticResource LgPrimaryButton}"
+                            Content="{StaticResource '🚀 Vào Launcher'}"
+                            FontSize="15" Padding="26,11"
+                            HorizontalAlignment="Left"
+                            Command="{x:Bind Vm.EnterLauncherCommand}"
+                            Visibility="{x:Bind Vm.CanEnterLauncher, Mode=OneWay}" />
+                    <TextBlock Text="{x:Bind Vm.StatusText, Mode=OneWay}"
+                               Style="{StaticResource LgHint}"
+                               Foreground="{ThemeResource LgAccentBrush}" />
+                </StackPanel>
+            </StackPanel>
+        </controls:GlassCard>
+    </ScrollViewer>
+</Page>

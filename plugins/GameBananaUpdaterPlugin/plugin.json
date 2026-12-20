@@ -1,0 +1,9 @@
+{
+  "id": "gamebanana-updater",
+  "name": "Cập nhật Mod GameBanana",
+  "version": "1.1.0",
+  "author": "HoYo Launcher Mods",
+  "description": "Chọn trực tiếp mod có sẵn trong launcher (lọc theo Nhân vật / Vũ khí / Hiệu ứng), dán link GameBanana rồi theo dõi bản mới. Kiểm tra thủ công bằng nút 'Kiểm tra cập nhật' hoặc tự động mỗi 24 giờ; khi có file mới sẽ backup thư mục mod cũ, tải về và thay nội dung. Đi kèm cấu hình chung cho 2 mod mẫu, tự resolve đường dẫn theo Data Mods của từng máy.",
+  "entryAssembly": "GameBananaUpdaterPlugin.dll",
+  "entryType": "GameBananaUpdaterPlugin.GameBananaUpdaterEntry"
+}

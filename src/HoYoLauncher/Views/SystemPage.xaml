@@ -1,0 +1,510 @@
+﻿<Page
+    x:Class="HoYoLauncherModsWinUI.Views.SystemPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:HoYoLauncherModsWinUI.Controls"
+    xmlns:vm="using:HoYoLauncherModsWinUI.ViewModels"
+    Background="Transparent">
+
+    <!--
+        ════════════════════════════════════════════════════════════════════════
+        TAB HỆ THỐNG
+        Bốn thẻ của trang Khởi chạy cũ được chuyển sang đây: Mod gần đây · Mạng
+        xã hội · Lỗi gần đây · Đổi mã quà. Bố cục lưới 2×2 chia đều cả bề ngang
+        lẫn chiều cao, mỗi thẻ tự cuộn bên trong (có mép mờ) nên không tràn khung
+        hình và không bị lẹm nội dung.
+        ════════════════════════════════════════════════════════════════════════
+    -->
+    <Page.Resources>
+
+        <!-- Nút dòng danh sách (mod gần đây) -->
+        <Style x:Key="RowButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="6,4" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="UseSystemFocusVisuals" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid x:Name="Root" Background="Transparent" RenderTransformOrigin="0.5,0.5">
+                            <Grid.RenderTransform>
+                                <ScaleTransform x:Name="RootScale" />
+                            </Grid.RenderTransform>
+                            <Border x:Name="Fill" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}" />
+                            <ContentPresenter Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              Padding="{TemplateBinding Padding}"
+                                              HorizontalAlignment="Stretch"
+                                              VerticalAlignment="Center" />
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <!--
+                                        Dòng/ô nằm trong lưới 2 cột nên chỉ phồng nhẹ (1,03) — hai cột
+                                        cách nhau chỉ 4–6 px nên phồng nhiều hơn sẽ chạm sang cột bên
+                                        cạnh.
+                                    -->
+                                    <VisualState x:Name="Normal">
+                                        <Storyboard>
+                                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="RootScale" Storyboard.TargetProperty="ScaleX">
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0" Value="1.03" />
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0.14" Value="0.992" />
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0.28" Value="1.014" />
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0.43" Value="0.997" />
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0.58" Value="1.005" />
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0.72" Value="1" />
+                                            </DoubleAnimationUsingKeyFrames>
+                                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="RootScale" Storyboard.TargetProperty="ScaleY">
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0" Value="1.03" />
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0.14" Value="0.992" />
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0.28" Value="1.014" />
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0.43" Value="0.997" />
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0.58" Value="1.005" />
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0.72" Value="1" />
+                                            </DoubleAnimationUsingKeyFrames>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="Fill.Background" Value="{ThemeResource LgHoverBrush}" />
+                                        </VisualState.Setters>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="RootScale" Storyboard.TargetProperty="ScaleX" To="1.03" Duration="0:0:0.3">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <BackEase EasingMode="EaseOut" Amplitude="0.7" />
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                            <DoubleAnimation Storyboard.TargetName="RootScale" Storyboard.TargetProperty="ScaleY" To="1.03" Duration="0:0:0.3">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <BackEase EasingMode="EaseOut" Amplitude="0.7" />
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="Fill.Background" Value="{ThemeResource LgPressedBrush}" />
+                                        </VisualState.Setters>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="RootScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.1">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <QuadraticEase EasingMode="EaseOut" />
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                            <DoubleAnimation Storyboard.TargetName="RootScale" Storyboard.TargetProperty="ScaleY" To="0.945" Duration="0:0:0.1">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <QuadraticEase EasingMode="EaseOut" />
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <VisualState.Setters>
+                                            <Setter Target="Root.Opacity" Value="0.45" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Ô ảnh đại diện / chữ cái đầu của mod -->
+        <Style x:Key="AvatarTile" TargetType="Border">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="Background" Value="{ThemeResource LgAccentGradBrush}" />
+        </Style>
+
+        <!-- Tiêu đề thẻ -->
+        <Style x:Key="CardTitle" TargetType="TextBlock" BasedOn="{StaticResource LgH2}">
+            <Setter Property="FontSize" Value="16" />
+        </Style>
+
+        <!--
+            Ô liên kết mạng xã hội: kéo hết bề ngang ô lưới (2 cột đều nhau) thay
+            vì pill co theo chữ — nhờ vậy 9 liên kết xếp thành 5 hàng thẳng cột,
+            không còn khoảng trống thừa ở cuối hàng và nhãn không bị cắt.
+        -->
+        <Style x:Key="SocialTileButton" TargetType="Button">
+            <Setter Property="Background" Value="{ThemeResource LgFieldBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource LgFieldStrokeBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="13" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="UseSystemFocusVisuals" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid x:Name="Root" Background="Transparent" RenderTransformOrigin="0.5,0.5">
+                            <Grid.RenderTransform>
+                                <ScaleTransform x:Name="RootScale" />
+                            </Grid.RenderTransform>
+                            <Border x:Name="Fill" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}" />
+                            <ContentPresenter Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              Padding="{TemplateBinding Padding}"
+                                              HorizontalAlignment="Stretch"
+                                              VerticalAlignment="Center" />
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <!--
+                                        Dòng/ô nằm trong lưới 2 cột nên chỉ phồng nhẹ (1,03) — hai cột
+                                        cách nhau chỉ 4–6 px nên phồng nhiều hơn sẽ chạm sang cột bên
+                                        cạnh.
+                                    -->
+                                    <VisualState x:Name="Normal">
+                                        <Storyboard>
+                                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="RootScale" Storyboard.TargetProperty="ScaleX">
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0" Value="1.03" />
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0.14" Value="0.992" />
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0.28" Value="1.014" />
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0.43" Value="0.997" />
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0.58" Value="1.005" />
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0.72" Value="1" />
+                                            </DoubleAnimationUsingKeyFrames>
+                                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="RootScale" Storyboard.TargetProperty="ScaleY">
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0" Value="1.03" />
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0.14" Value="0.992" />
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0.28" Value="1.014" />
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0.43" Value="0.997" />
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0.58" Value="1.005" />
+                                                <EasingDoubleKeyFrame KeyTime="0:0:0.72" Value="1" />
+                                            </DoubleAnimationUsingKeyFrames>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="Fill.Background" Value="{ThemeResource LgHoverBrush}" />
+                                        </VisualState.Setters>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="RootScale" Storyboard.TargetProperty="ScaleX" To="1.03" Duration="0:0:0.3">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <BackEase EasingMode="EaseOut" Amplitude="0.7" />
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                            <DoubleAnimation Storyboard.TargetName="RootScale" Storyboard.TargetProperty="ScaleY" To="1.03" Duration="0:0:0.3">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <BackEase EasingMode="EaseOut" Amplitude="0.7" />
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="Fill.Background" Value="{ThemeResource LgPressedBrush}" />
+                                        </VisualState.Setters>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="RootScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.1">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <QuadraticEase EasingMode="EaseOut" />
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                            <DoubleAnimation Storyboard.TargetName="RootScale" Storyboard.TargetProperty="ScaleY" To="0.945" Duration="0:0:0.1">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <QuadraticEase EasingMode="EaseOut" />
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <VisualState.Setters>
+                                            <Setter Target="Root.Opacity" Value="0.45" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Nội dung một mục "Mod gần đây" (dùng cho cả ô trái và ô phải). -->
+        <DataTemplate x:Key="RecentModItem" x:DataType="vm:RecentModVm">
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource AvatarTile}"
+                        Width="30" Height="30" CornerRadius="10">
+                    <TextBlock Text="{x:Bind Monogram}"
+                               FontSize="11.5" FontWeight="Bold" Foreground="#FFFFFF"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="-1">
+                    <TextBlock Text="{x:Bind DisplayName}"
+                               FontSize="12" FontWeight="SemiBold"
+                               Foreground="{ThemeResource LgInkBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTipService.ToolTip="{x:Bind Name}" />
+                    <TextBlock Text="{x:Bind StatusText}"
+                               FontSize="10"
+                               Foreground="{x:Bind StatusBrush}"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="10"
+                          Foreground="{ThemeResource LgInk3Brush}"
+                          VerticalAlignment="Center" />
+            </Grid>
+        </DataTemplate>
+
+        <!-- Nội dung một mục "Mạng xã hội". -->
+        <DataTemplate x:Key="SocialTile" x:DataType="vm:SocialLinkVm">
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <!-- Khung 15px cố định: Path và glyph canh trái nên mọi nhãn thẳng hàng. -->
+                <Grid Width="15" VerticalAlignment="Center">
+                    <Path Width="15" Height="15" HorizontalAlignment="Left"
+                          Data="{x:Bind IconPathData, Converter={StaticResource StringToGeometry}}"
+                          Stretch="Uniform"
+                          Fill="{ThemeResource LgInkBrush}"
+                          Visibility="{x:Bind IsPathIcon, Converter={StaticResource BoolToVisible}}" />
+                    <FontIcon Glyph="{x:Bind IconGlyph}" FontSize="14"
+                              HorizontalAlignment="Left"
+                              Foreground="{ThemeResource LgInkBrush}"
+                              Visibility="{x:Bind IsGlyphIcon, Converter={StaticResource BoolToVisible}}" />
+                </Grid>
+                <TextBlock Grid.Column="1" Text="{x:Bind Tooltip}"
+                           FontSize="12.5" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+            </Grid>
+        </DataTemplate>
+    </Page.Resources>
+
+    <Grid Padding="18,4,14,12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ───── MOD GẦN ĐÂY ───── -->
+        <controls:GlassCard Grid.Row="0" Grid.Column="0" Margin="0,0,7,7" Padding="16,14,16,10">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="0,0,0,6">
+                    <TextBlock Text="{StaticResource 'Mod gần đây'}" Style="{StaticResource CardTitle}" />
+                    <Button Style="{StaticResource LgGhostButton}"
+                            Content="{StaticResource 'XEM TẤT CẢ →'}"
+                            FontSize="11.5"
+                            HorizontalAlignment="Right"
+                            Click="SeeAllMods_Click" />
+                </Grid>
+
+                <controls:FadeScrollViewer Grid.Row="1"
+                                           TopFadeHeight="10"
+                                           BottomFadeHeight="44"
+                                           Margin="0,0,-6,0">
+                    <!-- Lưới 2 cột: mỗi hàng đã ghép cặp sẵn trong ViewModel. -->
+                    <ItemsControl ItemsSource="{x:Bind Vm.RecentModRows}" Margin="0,0,6,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:RecentModRowVm">
+                                <Grid ColumnSpacing="4" Margin="0,0,0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Grid.Column="0"
+                                            Grid.ColumnSpan="{x:Bind LeftSpan}"
+                                            Style="{StaticResource RowButton}"
+                                            Click="RecentMod_Click"
+                                            Content="{x:Bind Left}"
+                                            ContentTemplate="{StaticResource RecentModItem}" />
+                                    <Button Grid.Column="1"
+                                            Style="{StaticResource RowButton}"
+                                            Click="RecentMod_Click"
+                                            Content="{x:Bind Right}"
+                                            ContentTemplate="{StaticResource RecentModItem}"
+                                            Visibility="{x:Bind HasRight, Converter={StaticResource BoolToVisible}}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </controls:FadeScrollViewer>
+
+                <TextBlock Grid.Row="1"
+                           Text="{StaticResource 'Chưa có mod nào được mở gần đây.'}"
+                           Style="{StaticResource LgSub}"
+                           Margin="4,4,0,0"
+                           VerticalAlignment="Top"
+                           Visibility="{x:Bind Vm.NoRecentMods, Mode=OneWay, Converter={StaticResource BoolToVisible}}" />
+            </Grid>
+        </controls:GlassCard>
+
+        <!-- ───── LỖI GẦN ĐÂY ───── -->
+        <controls:GlassCard Grid.Row="0" Grid.Column="1" Margin="7,0,0,7" Padding="16,14,16,10">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="0,0,0,6">
+                    <TextBlock Text="{StaticResource 'Lỗi gần đây'}" Style="{StaticResource CardTitle}" />
+                    <TextBlock Text="{StaticResource 'Mới nhất đứng đầu'}"
+                               Style="{StaticResource LgCaption}"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center" />
+                </Grid>
+
+                <controls:FadeScrollViewer Grid.Row="1"
+                                           TopFadeHeight="10"
+                                           BottomFadeHeight="44"
+                                           Margin="0,0,-6,0">
+                    <ItemsControl ItemsSource="{x:Bind Vm.RecentErrorList}" Margin="0,0,6,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:LaunchErrorVm">
+                                <Border CornerRadius="13" Padding="10,7" Margin="0,0,0,6"
+                                        Background="{ThemeResource LgFieldBrush}"
+                                        BorderBrush="{ThemeResource LgFieldStrokeBrush}"
+                                        BorderThickness="1">
+                                    <StackPanel Spacing="1">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Text="{x:Bind Time}" Style="{StaticResource LgCaption}" />
+                                            <TextBlock Text="{x:Bind Source}" Style="{StaticResource LgCaption}"
+                                                       Foreground="{ThemeResource LgDangerBrush}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock Text="{x:Bind Message}"
+                                                   FontSize="11.5"
+                                                   Foreground="{ThemeResource LgInk2Brush}"
+                                                   TextWrapping="Wrap"
+                                                   MaxLines="3"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </controls:FadeScrollViewer>
+
+                <Border Grid.Row="1" CornerRadius="14" Padding="14" BorderThickness="1"
+                        VerticalAlignment="Top"
+                        BorderBrush="{ThemeResource LgEmptyStrokeBrush}"
+                        Visibility="{x:Bind Vm.NoRecentErrors, Mode=OneWay, Converter={StaticResource BoolToVisible}}">
+                    <TextBlock Text="{StaticResource 'Không có lỗi nào gần đây — mọi thứ đang ổn.'}"
+                               Style="{StaticResource LgSub}"
+                               HorizontalAlignment="Center" />
+                </Border>
+            </Grid>
+        </controls:GlassCard>
+
+        <!-- ───── MẠNG XÃ HỘI ───── -->
+        <controls:GlassCard Grid.Row="1" Grid.Column="0" Margin="0,7,7,0" Padding="16,14,16,14">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="0,0,0,6">
+                    <TextBlock Text="{StaticResource 'Mạng xã hội'}" Style="{StaticResource CardTitle}" />
+                    <TextBlock Text="{StaticResource 'Mở liên kết'}"
+                               Style="{StaticResource LgCaption}"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center" />
+                </Grid>
+
+                <controls:FadeScrollViewer Grid.Row="1"
+                                           TopFadeHeight="8"
+                                           BottomFadeHeight="40"
+                                           Margin="0,0,-6,0">
+                    <!-- 9 liên kết → 5 hàng × 2 cột, mỗi ô kéo hết bề ngang. -->
+                    <ItemsControl ItemsSource="{x:Bind Vm.SocialLinkRows}" Margin="0,0,6,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SocialLinkRowVm">
+                                <Grid ColumnSpacing="6" Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Grid.Column="0"
+                                            Grid.ColumnSpan="{x:Bind LeftSpan}"
+                                            Style="{StaticResource SocialTileButton}"
+                                            Click="SocialLink_Click"
+                                            Content="{x:Bind Left}"
+                                            ContentTemplate="{StaticResource SocialTile}"
+                                            ToolTipService.ToolTip="{x:Bind Left.Tooltip}" />
+                                    <Button Grid.Column="1"
+                                            Style="{StaticResource SocialTileButton}"
+                                            Click="SocialLink_Click"
+                                            Content="{x:Bind Right}"
+                                            ContentTemplate="{StaticResource SocialTile}"
+                                            ToolTipService.ToolTip="{x:Bind Right.Tooltip}"
+                                            Visibility="{x:Bind HasRight, Converter={StaticResource BoolToVisible}}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </controls:FadeScrollViewer>
+            </Grid>
+        </controls:GlassCard>
+
+        <!-- ───── ĐỔI MÃ QUÀ ───── -->
+        <controls:GlassCard Grid.Row="1" Grid.Column="1" Margin="7,7,0,0" Padding="16,14,16,14">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="0,0,0,6">
+                    <TextBlock Text="{StaticResource 'Đổi mã quà'}" Style="{StaticResource CardTitle}" />
+                    <TextBlock Text="{StaticResource 'Nhập tự động'}"
+                               Style="{StaticResource LgCaption}"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center" />
+                </Grid>
+
+                <StackPanel Grid.Row="1" Spacing="8">
+                    <ComboBox HorizontalAlignment="Stretch"
+                              CornerRadius="12"
+                              ItemsSource="{x:Bind Vm.RedeemServers}"
+                              SelectedIndex="{x:Bind Vm.RedeemServerIndex, Mode=TwoWay}" />
+                    <TextBlock Text="{x:Bind Vm.RedeemSummaryText, Mode=OneWay}"
+                               Style="{StaticResource LgSub}" />
+                    <TextBlock Text="{x:Bind Vm.RedeemResultText, Mode=OneWay}"
+                               Style="{StaticResource LgCaption}"
+                               TextWrapping="Wrap"
+                               MaxLines="3"
+                               TextTrimming="CharacterEllipsis" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Style="{StaticResource LgPrimaryButton}"
+                                Content="{StaticResource '▶ Nhập tự động'}"
+                                Command="{x:Bind Vm.HoYoLabRedeemCodesCommand}" />
+                        <Button Style="{StaticResource LgPillButton}"
+                                Content="🔄"
+                                Command="{x:Bind Vm.HoYoLabRedeemRefreshCommand}"
+                                ToolTipService.ToolTip="{StaticResource 'Làm mới danh sách mã'}" />
+                        <Button Style="{StaticResource LgPillButton}"
+                                Content="{StaticResource 'Mở cửa sổ đổi mã'}"
+                                Click="OpenRedeemWindow_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </controls:GlassCard>
+    </Grid>
+</Page>

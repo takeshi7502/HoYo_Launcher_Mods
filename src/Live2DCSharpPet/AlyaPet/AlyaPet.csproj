@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Khong copy file .pdb cua goi native (SkiaSharp/HarfBuzz): 96 MB + 20 MB
+         chi de go loi, khong can cho ban chay. Publish truoc day mang theo ca
+         116 MB nay. -->
+    <CopyDebugSymbolFilesFromPackages>false</CopyDebugSymbolFilesFromPackages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.0" />
+    <!-- Live2DCSharpSDK clone canh thu muc AlyaPet (xem setup.ps1) -->
+    <ProjectReference Include="..\Live2DCSharpSDK\Live2DCSharpSDK.OpenGL\Live2DCSharpSDK.OpenGL.csproj" />
+    <ProjectReference Include="..\Live2DCSharpSDK\Live2DCSharpSDK.App\Live2DCSharpSDK.App.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Core DLL (tu tai tu Live2D) va model -->
+    <None Include="Live2DCubismCore.dll" Condition="Exists('Live2DCubismCore.dll')" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Alya\**\*" LinkBase="Alya" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Giam RAM khi treo lau -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
+
+  <!--
+    SkiaSharp/HarfBuzz di kem file .pdb rat nang (96 MB + 20 MB) va thuoc tinh
+    CopyDebugSymbolFilesFromPackages KHONG chan duoc chung (chung la native asset
+    trong runtimes/, khong phai reference). Xoa sau khi publish de thu muc chay
+    gon lai: 160 MB -> 45 MB. Khong anh huong chuc nang (chi mat debug symbol).
+  -->
+  <Target Name="XoaPdbNativeSauPublish" AfterTargets="Publish">
+    <ItemGroup>
+      <_PdbNative Include="$(PublishDir)lib*.pdb" />
+    </ItemGroup>
+    <Delete Files="@(_PdbNative)" ContinueOnError="true" />
+    <Message Importance="high" Text="Da xoa @(_PdbNative->Count()) file pdb native khoi $(PublishDir)" />
+  </Target>
+</Project>

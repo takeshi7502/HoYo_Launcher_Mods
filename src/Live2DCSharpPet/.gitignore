@@ -1,0 +1,24 @@
+# Thư viện bên thứ ba (clone riêng, có .git của chính nó) — không commit.
+Live2DCSharpSDK/
+
+# Bản publish (AlyaPet.exe + Avalonia + Cubism Core) — sinh ra bằng lệnh publish.
+# Sinh lại bằng: dotnet publish AlyaPet/AlyaPet.csproj -c Release -r win-x64 \
+#                 --self-contained false -o Live2DPet
+Live2DPet/
+publish/
+
+# Model mặc định (bản quyền tác giả yuzuru233) — lấy lại từ file zip gốc.
+AlyaPet/Alya/
+
+# Output build
+bin/
+obj/
+AlyaPet/bin/
+AlyaPet/obj/
+PetDiag/bin/
+PetDiag/obj/
+
+# Log + ảnh chụp của script kiểm tra
+inspect/*.raw
+inspect/*.png
+inspect/*.log

@@ -1,0 +1,164 @@
+﻿<Window
+    x:Class="HoYoLauncherModsWinUI.Views.TutorialGuideWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        HƯỚNG DẪN CHO NGƯỜI MỚI — cửa sổ riêng, hiện lần lượt từng ảnh chụp màn
+        hình launcher kèm nút «Quay lại» / «Kế tiếp».
+
+        Mở ngay sau khi người dùng mới hoàn tất trang thiết lập lần đầu
+        (xem SetupViewModel.EnterLauncher), và mở lại được bất cứ lúc nào từ
+        mục «Hướng dẫn» trên thanh bên.
+    -->
+    <Grid x:Name="RootGrid"
+          Background="{ThemeResource LgBgBrush}"
+          Padding="20,18,20,18"
+          RowSpacing="14">
+
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- ══════════════ TIÊU ĐỀ ══════════════ -->
+        <Grid Grid.Row="0" ColumnSpacing="14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
+                <TextBlock Text="{StaticResource 'Hướng dẫn cho người mới'}"
+                           Style="{StaticResource LgPageTitle}" />
+                <TextBlock Text="{StaticResource '6 bước ngắn để làm chủ launcher — mở lại bất cứ lúc nào từ mục «Hướng dẫn» trên thanh bên.'}"
+                           Style="{StaticResource LgPageSub}" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Border Style="{StaticResource LgChip}">
+                    <TextBlock Text="{x:Bind Vm.StepCounterText, Mode=OneWay}"
+                               FontSize="12" FontWeight="SemiBold"
+                               Foreground="{ThemeResource LgInk2Brush}" />
+                </Border>
+                <Button x:Name="SkipButton"
+                        Style="{StaticResource LgPillButton}"
+                        Content="{StaticResource 'Bỏ qua'}"
+                        Click="SkipButton_Click" />
+                <Button x:Name="CloseButton"
+                        Style="{StaticResource LgIconButton}"
+                        Click="CloseButton_Click"
+                        ToolTipService.ToolTip="{StaticResource 'Đóng'}">
+                    <FontIcon Glyph="&#xE711;" FontSize="14" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- ══════════════ ẢNH + CHỮ ══════════════ -->
+        <Grid Grid.Row="1" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="340" />
+                <ColumnDefinition Width="340" MinWidth="280" MaxWidth="420" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ảnh minh hoạ của bước -->
+            <Border Grid.Column="0"
+                    Style="{StaticResource LgPanel}"
+                    Padding="12">
+                <Grid>
+                    <Image x:Name="StepImage"
+                           Source="{x:Bind Vm.CurrentImage, Mode=OneWay}"
+                           Stretch="Uniform" />
+
+                    <!-- ảnh không tìm thấy (bản phát hành thiếu file) -->
+                    <StackPanel x:Name="ImageFallbackPanel"
+                                Visibility="Collapsed"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Spacing="8">
+                        <FontIcon Glyph="&#xE7B3;" FontSize="30"
+                                  Foreground="{ThemeResource LgInk4Brush}"
+                                  HorizontalAlignment="Center" />
+                        <TextBlock Text="{StaticResource 'Không tìm thấy ảnh minh hoạ cho bước này.'}"
+                                   Style="{StaticResource LgHint}"
+                                   HorizontalAlignment="Center"
+                                   TextAlignment="Center" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- phần chữ của bước -->
+            <ScrollViewer Grid.Column="1"
+                          VerticalScrollBarVisibility="Auto"
+                          VerticalScrollMode="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="12">
+
+                    <TextBlock Text="{x:Bind Vm.CurrentTitle, Mode=OneWay}"
+                               Style="{StaticResource LgCardTitle}"
+                               TextWrapping="Wrap" />
+
+                    <TextBlock Text="{x:Bind Vm.CurrentSummary, Mode=OneWay}"
+                               Style="{StaticResource LgSub}" />
+
+                    <Border Style="{StaticResource LgDivider}" />
+
+                    <ItemsControl ItemsSource="{x:Bind Vm.CurrentDetails, Mode=OneWay}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid ColumnSpacing="9" Margin="0,0,0,9">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0"
+                                               Text="&#x2022;"
+                                               FontSize="14"
+                                               Foreground="{ThemeResource LgAccentBrush}"
+                                               VerticalAlignment="Top"
+                                               Margin="0,-2,0,0" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding}"
+                                               FontSize="13"
+                                               TextWrapping="Wrap"
+                                               Foreground="{ThemeResource LgInk2Brush}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- ══════════════ THANH ĐIỀU HƯỚNG ══════════════ -->
+        <Grid Grid.Row="2" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <ProgressBar Grid.Column="0"
+                         Value="{x:Bind Vm.ProgressValue, Mode=OneWay}"
+                         Minimum="0" Maximum="1"
+                         Height="6" Width="220"
+                         HorizontalAlignment="Left"
+                         VerticalAlignment="Center"
+                         Foreground="{ThemeResource LgAccentBrush}"
+                         Background="{ThemeResource LgFieldBrush}" />
+
+            <Button Grid.Column="1"
+                    x:Name="BackButton"
+                    Style="{StaticResource LgPillButton}"
+                    Content="{StaticResource '← Quay lại'}"
+                    Click="BackButton_Click" />
+
+            <Button Grid.Column="2"
+                    x:Name="NextButton"
+                    Style="{StaticResource LgPrimaryButton}"
+                    Content="{StaticResource 'Kế tiếp →'}"
+                    Click="NextButton_Click" />
+        </Grid>
+    </Grid>
+</Window>

@@ -1,9 +1,44 @@
 # HoYo Launcher Mods
+
+## Rust / Tauri 3.0 — bản desktop mới
+
+### Chạy bản portable
+
+Chép riêng `hoyo-launcher.exe` vào một thư mục có quyền ghi trên Windows x64 có WebView2 và mở ứng dụng. Launcher dùng bộ GIMI đóng gói sẵn, không cần tải 3DMigoto khi chạy lần đầu. Bạn vẫn cần cài Genshin Impact trên máy.
+
+```text
+hoyo-launcher.exe
+HoYoData/
+├── database.json              # Vị trí kho đang sử dụng
+├── Data Mods/                 # datalauncher.json, Characters, Weapons, Effects
+└── 3DMigoto/                  # Loader, DLL, d3dx.ini, Mods, ShaderFixes, ShaderCache
+```
+
+- Launcher ưu tiên đường dẫn hợp lệ bạn đã lưu, sau đó dò HoYoPlay và các thư mục game phổ biến trên ổ đĩa cục bộ. Nếu chưa tìm thấy, vào **Cài đặt → Tự tìm game** hoặc chọn `GenshinImpact.exe` cạnh thư mục `GenshinImpact_Data`, rồi nhấn **Lưu cài đặt**.
+- **Dùng bản tích hợp** bổ sung tệp thiếu hoặc trống và chọn lại loader cùng thư mục Mods đi kèm. Launcher chỉ đồng bộ `[Loader] target` trong bản `d3dx.ini` do nó quản lý. Windows có thể yêu cầu xác nhận quyền khi bạn khởi chạy game.
+- Muốn giữ dữ liệu khi di chuyển, đóng launcher rồi chuyển cả file EXE và thư mục `HoYoData`. Nếu thư mục chứa EXE không ghi được, launcher dùng `%LOCALAPPDATA%\com.hoyolauncher.mods\HoYoData`. Xem vị trí thực tế ở **Cài đặt → Kho dữ liệu → Mở thư mục**. Kho bên ngoài đã liên kết bằng **Mở JSON** vẫn ở vị trí riêng.
+- Tài nguyên nhúng tại `src-tauri/assets/gimi-runtime.zip` lấy từ thư mục 3DMigoto của bản HoYo Launcher 2.3.10, gồm GIMI, ShaderFixes, ORFix và BufferValues. Gói giữ README gốc, bỏ đường dẫn máy cũ, thiết lập người dùng, bản sao lưu và hai tiện ích cập nhật mod độc lập. StarLuxe và Live2D vẫn là thành phần tùy chọn riêng.
+
+### Build
+
+Chạy `.\scripts\pack-release.ps1` để build và chép riêng EXE vào `artifacts\HoYo_Launcher`. Thêm `-IncludeExtras` nếu cần kèm tài liệu và file BAT. Script giữ nguyên dữ liệu đã có tại thư mục đích.
+
+Mã nguồn launcher mới nằm trong `src-tauri/` (Rust) và `frontend/` (React + TypeScript). Chạy `HoYoLauncher.bat` tại thư mục gốc sau khi build hoặc chạy trực tiếp `src-tauri\target\release\hoyo-launcher.exe`.
+
+```powershell
+npm.cmd install
+npm.cmd run desktop:build
+```
+
+Để phát triển GUI, chạy `npm.cmd run desktop`. Windows cần WebView2, Node.js và Rust MSVC để build. Mở **Cài đặt → Mở JSON** để liên kết `datalauncher.json` cũ. Các trường dữ liệu cũ được giữ khi lưu, riêng bản sao lưu được ghi cạnh cơ sở dữ liệu với đuôi `.rust.bak`.
+
+Bản 3.0 có giao diện mới và backend Rust cho quản lý mod, bộ sưu tập, thùng rác, scan/fix INI cơ bản, macro playback, khởi chạy game, nhận diện hội thoại Auto Skip, truy vấn GameBanana, điểm danh thủ công và quản lý preset. Live2D hiện điều khiển runtime AlyaPet riêng. Mã C# và tài liệu bản 2.x bên dưới vẫn dùng để đối chiếu khi hoàn thiện chuyển đổi các tính năng chuyên sâu.
+
 > Launcher quản lý mod **3DMigoto (GIMI)** cho Genshin Impact trên Windows — bật/tắt mod bằng một nhấp chuột, sửa lỗi mod hàng loạt, macro chuyên nghiệp, ReShade/StarLuxe, điểm danh HoYoLAB đa tài khoản và giao diện đa phong cách.
 
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-blue)
 ![.NET](https://img.shields.io/badge/.NET-8.0-purple)
-![Version](https://img.shields.io/badge/version-2.2.01-green)
+![Version](https://img.shields.io/badge/version-2.3.10-green)
 
 ---
 
@@ -96,10 +131,29 @@ Bên cạnh launcher, gói ứng dụng còn bao gồm:
 
 ---
 
-## 🛠️ Trình phát triển & Đóng gói
+## 🛠️ Trình phát triển & Cấu trúc mã nguồn
 
-- **Công nghệ cốt lõi:** WinUI 3, .NET 8, WPF (Trình cập nhật), WebView2.
-- **Cấu trúc Solution:** Mở `System\HoYoLauncher.sln` bằng Visual Studio 2022 để tiến hành phát triển hoặc biên dịch mã nguồn.
+- **Công nghệ cốt lõi:** C#, XAML, WinUI 3 (Windows App SDK 1.5), .NET 8, WPF & Windows Forms (.NET Framework 4.8), Avalonia UI + OpenGL (Live2D Pet), WebView2.
+- **Cấu trúc thư mục Repository:**
+  ```text
+  HoYo_Launcher_Mods/
+  ├── HoYoLauncher.sln                      # Solution chính (mở bằng Visual Studio 2022)
+  ├── Directory.Build.props                 # Cấu hình MSBuild dùng chung
+  ├── global.json                           # Khai báo phiên bản .NET SDK
+  ├── src/
+  │   ├── HoYoLauncher/                     # Launcher chính (WinUI 3 / .NET 8)
+  │   ├── HoYoLauncher.PluginContracts/     # SDK / Interface cho hệ thống Plugin (.NET 8)
+  │   ├── HoYoLauncher.DragHelper/          # Tiến trình phụ kéo-thả (WinForms / .NET 4.8)
+  │   ├── HoYoLauncher.Updater/             # Trình cập nhật độc lập (WPF / .NET 4.8)
+  │   └── Live2DCSharpPet/                  # Desktop Pet Live2D (Avalonia / OpenGL)
+  ├── plugins/
+  │   ├── AutoSkipStoryV2Plugin/            # Plugin tự động bỏ qua hội thoại
+  │   ├── GameBananaUpdaterPlugin/          # Plugin cập nhật mod từ GameBanana
+  │   └── Live2DPlugin/                     # Plugin điều khiển Live2D Pet trong launcher
+  ├── docs/                                 # Tài liệu kỹ thuật (FONT-VI.md, ORFIX-GUIDE.md)
+  └── scripts/                              # Script khởi chạy & đóng gói bản phát hành
+  ```
+- **Biên dịch:** Mở `HoYoLauncher.sln` bằng Visual Studio 2022 (cài workload *Windows application development* / *.NET Desktop Development*), hoặc chạy `dotnet build HoYoLauncher.sln -p:Platform=x64 -c Release`.
 
 ---
 
@@ -114,7 +168,7 @@ Bên cạnh launcher, gói ứng dụng còn bao gồm:
 
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-blue)
 ![.NET](https://img.shields.io/badge/.NET-8.0-purple)
-![Version](https://img.shields.io/badge/version-2.2.01-green)
+![Version](https://img.shields.io/badge/version-2.3.10-green)
 
 ---
 
@@ -207,10 +261,19 @@ Alongside the launcher, the application package includes:
 
 ---
 
-## 🛠️ Development & Building
+## 🛠️ Development & Repository Structure
 
-- **Core Stack:** WinUI 3, .NET 8, WPF (Updater), WebView2.
-- **Solution Structure:** Open `System\HoYoLauncher.sln` in Visual Studio 2022 to develop or compile from source.
+- **Core Stack:** C#, XAML, WinUI 3 (Windows App SDK 1.5), .NET 8, WPF & Windows Forms (.NET Framework 4.8), Avalonia UI + OpenGL (Live2D Pet), WebView2.
+- **Repository Layout:**
+  - `HoYoLauncher.sln` — Root Visual Studio 2022 solution (`src` + `plugins`).
+  - `src/HoYoLauncher` — Main launcher application (WinUI 3 / .NET 8).
+  - `src/HoYoLauncher.PluginContracts` — Plugin SDK contracts (.NET 8).
+  - `src/HoYoLauncher.DragHelper` — Non-elevated drag-and-drop helper (WinForms / .NET 4.8).
+  - `src/HoYoLauncher.Updater` — Standalone updater (WPF / .NET 4.8).
+  - `src/Live2DCSharpPet` — Live2D desktop pet & SDK (Avalonia / OpenGL).
+  - `plugins/` — Official plugins (`AutoSkipStoryV2Plugin`, `GameBananaUpdaterPlugin`, `Live2DPlugin`).
+  - `docs/` & `scripts/` — Technical guides and launch/packaging scripts.
+- **Building:** Open `HoYoLauncher.sln` in Visual Studio 2022 (with Windows App SDK / .NET Desktop workloads) or run `dotnet build HoYoLauncher.sln -p:Platform=x64 -c Release`.
 
 ---
 

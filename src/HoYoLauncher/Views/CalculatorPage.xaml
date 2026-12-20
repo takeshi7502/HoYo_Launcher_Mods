@@ -1,0 +1,157 @@
+<Page
+    x:Class="HoYoLauncherModsWinUI.Views.CalculatorPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:HoYoLauncherModsWinUI.Controls"
+    xmlns:beh="using:HoYoLauncherModsWinUI.Behaviors"
+    Background="Transparent"
+    Loaded="Page_Loaded"
+    Unloaded="Page_Unloaded">
+
+    <!--
+        TAB CÔNG CỤ DỰ TÍNH — thẻ kính cho đầu trang / thanh công cụ / chân trang,
+        còn khung WebView2 giữ nền trắng (nội dung HoYoLAB cần nền sáng) nhưng
+        được bo góc và viền kính cho khớp.
+    -->
+    <Grid Padding="18,4,14,12" RowSpacing="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- ───── ĐẦU TRANG ───── -->
+        <controls:GlassCard Grid.Row="0" Padding="18,14">
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource LgPageTitle}"
+                               Text="{StaticResource 'CÔNG CỤ DỰ TÍNH BỒI DƯỠNG'}" />
+                    <TextBlock Style="{StaticResource LgPageSub}"
+                               Text="{StaticResource 'Genshin Impact — dự tính nguyên liệu bồi dưỡng Nhân vật / Vũ khí / Ám Trần Ca / Thánh Di Vật. Trang HoYoLAB chạy ngay trong launcher: mọi nút, ô nhập và bộ lọc đều hoạt động thật, và tự dùng luôn tài khoản đã đăng nhập trong launcher (tài khoản đang dùng cho điểm danh tự động).'}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Border x:Name="LoginChip" Style="{StaticResource LgChip}" Padding="12,7"
+                            VerticalAlignment="Center">
+                        <TextBlock x:Name="LoginChipText" FontSize="11"
+                                   Foreground="{ThemeResource LgInk2Brush}"
+                                   Text="{StaticResource 'Đang kiểm tra đăng nhập...'}" />
+                    </Border>
+                    <Button Style="{StaticResource LgPrimaryButton}"
+                            Click="Login_Click"
+                            Content="{StaticResource '🌐 Đăng nhập HoYoLAB'}" />
+                    <Button Style="{StaticResource LgPillButton}"
+                            Click="BackToTool_Click"
+                            Content="{StaticResource '🧮 Về công cụ'}" />
+                </StackPanel>
+            </Grid>
+        </controls:GlassCard>
+
+        <!-- ───── THANH CÔNG CỤ ───── -->
+        <controls:GlassCard Grid.Row="1" Padding="12,9">
+            <Grid ColumnSpacing="14">
+                <!--
+                    Cột trái lấy Auto (đúng chiều rộng tự nhiên của 5 nút) thay vì *:
+                    với * thì khi cửa sổ hẹp, StackPanel bị cắt đúng mép cột làm
+                    chữ "Tải lại" cụt thành "Tải" và nút "Đầu trang" biến mất.
+                    Cột phải lấy phần còn lại và căn phải.
+                -->
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
+                    <Button x:Name="BackButton" Style="{StaticResource LgPillButton}" Click="Back_Click"
+                            Content="{StaticResource '⬅ Quay lại'}" IsEnabled="False" />
+                    <Button x:Name="ForwardButton" Style="{StaticResource LgPillButton}" Click="Forward_Click"
+                            Content="{StaticResource '➡ Tiến'}" IsEnabled="False" />
+                    <Button Style="{StaticResource LgPillButton}" Click="Stop_Click"
+                            Content="{StaticResource '⏹ Dừng'}" />
+                    <Button Style="{StaticResource LgPillButton}" Click="Reload_Click"
+                            Content="{StaticResource '🔄 Tải lại'}" />
+                    <Button Style="{StaticResource LgGhostButton}" Click="Top_Click"
+                            Content="{StaticResource '⬆ Đầu trang'}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                    <Button x:Name="LangButton" Style="{StaticResource LgPillButton}" Click="Language_Click"
+                            Content="{StaticResource '🌐 Tiếng Việt'}" />
+                    <Button Style="{StaticResource LgPillButton}" Click="ZoomOut_Click"
+                            Content="{StaticResource '🔍 Thu nhỏ'}" />
+                    <Border Style="{StaticResource LgChip}" Padding="10,7" VerticalAlignment="Center">
+                        <TextBlock x:Name="ZoomText" Text="100%" FontSize="12"
+                                   VerticalAlignment="Center"
+                                   Foreground="{ThemeResource LgInk2Brush}" />
+                    </Border>
+                    <Button Style="{StaticResource LgPillButton}" Click="ZoomIn_Click"
+                            Content="{StaticResource '🔍 Phóng to'}" />
+                    <Button Style="{StaticResource LgGhostButton}" Click="OpenExternal_Click"
+                            Content="{StaticResource '🔗 Mở ngoài trình duyệt'}" />
+                </StackPanel>
+            </Grid>
+        </controls:GlassCard>
+
+        <!-- ───── KHUNG WEB ───── -->
+        <Grid Grid.Row="2">
+            <Border x:Name="WebHost" CornerRadius="22"
+                    Background="White"
+                    BorderBrush="{ThemeResource LgCardStroke}" BorderThickness="1">
+                <WebView2 x:Name="Web" />
+            </Border>
+
+            <Border x:Name="LoadingPanel" CornerRadius="22" Visibility="Collapsed"
+                    Background="{ThemeResource LgCardAcrylic}"
+                    BorderBrush="{ThemeResource LgCardStroke}" BorderThickness="1">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+                    <ProgressRing x:Name="LoadingRing" IsActive="False" Width="44" Height="44" />
+                    <TextBlock x:Name="LoadingText" FontSize="13" HorizontalAlignment="Center"
+                               Foreground="{ThemeResource LgInk2Brush}"
+                               Text="{StaticResource 'Đang tải công cụ từ HoYoLAB...'}" />
+                </StackPanel>
+            </Border>
+
+            <Border x:Name="ErrorPanel" CornerRadius="22" Visibility="Collapsed"
+                    Background="{ThemeResource LgCardAcrylic}"
+                    BorderBrush="{ThemeResource LgCardStroke}" BorderThickness="1">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10"
+                            MaxWidth="560">
+                    <TextBlock x:Name="ErrorTitle" FontSize="16" FontWeight="SemiBold"
+                               HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"
+                               Foreground="{ThemeResource LgInkBrush}"
+                               Text="{StaticResource '⚠️ Không mở được công cụ'}" />
+                    <TextBlock x:Name="ErrorDetail" Style="{StaticResource LgSub}"
+                               TextAlignment="Center" HorizontalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                        <Button Style="{StaticResource LgPrimaryButton}" Click="Retry_Click"
+                                Content="{StaticResource '🔄 Thử lại'}" />
+                        <Button Style="{StaticResource LgPillButton}" Click="OpenExternal_Click"
+                                Content="{StaticResource '🔗 Mở trong trình duyệt mặc định'}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ───── CHÂN TRANG ───── -->
+        <controls:GlassCard Grid.Row="3" Padding="14,8">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="UrlText" Grid.Column="0" Style="{StaticResource LgCaption}"
+                           VerticalAlignment="Center"
+                           Text="{StaticResource 'https://act.hoyolab.com/ys/event/calculator-sea/index.html'}" />
+                <TextBlock Grid.Column="1" Style="{StaticResource LgCaption}"
+                           VerticalAlignment="Center"
+                           Text="{StaticResource 'Nội dung do HoYoLAB cung cấp — launcher chỉ nhúng trang gốc.'}" />
+            </Grid>
+        </controls:GlassCard>
+    </Grid>
+</Page>

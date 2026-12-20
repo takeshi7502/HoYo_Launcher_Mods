@@ -1,0 +1,31 @@
+{
+  "Unlocked": false,
+  "VersionLabel": "v2.3.10",
+  "OrfixCheckUrl": "https://raw.githubusercontent.com/leotorrez/LeoTools/main/releases/ORFix.ini",
+  "OrfixDownloadUrl": "https://github.com/leotorrez/LeoTools/tree/main/releases",
+  "ImportantNoticeUrl": "https://raw.githubusercontent.com/manh00937-ui/HoYo_Launcher_Mods/main/TH%C3%94NG%20B%C3%81O",
+  "EntityIconBorderThickness": 1,
+  "EntityIconBorderColor": "",
+  "ModCardBorderThickness": 0,
+  "ModCardBorderColor": "",
+  "ModItemBorderThickness": 1,
+  "ModItemBorderColor": "",
+  "CheckInIntervalHours": 24,
+  "ProfileRefreshMinutes": 60,
+  "InventoryRefreshHours": 24,
+  "BagRefreshMinutes": 10,
+  "TabLabels": {},
+  "TabLabelsByLanguage": {
+    "vi": {
+      "launch": "Trang Ch\u1EE7",
+      "characters": "Nh\u00E2n V\u1EADt",
+      "weapons": "V\u0169 Kh\u00ED",
+      "effects": "Hi\u1EC7u \u1EE8ng",
+      "database": "C\u01A1 S\u1EDF D\u1EEF Li\u1EC7u",
+      "calculator": "T\u00EDnh To\u00E1n B\u1ED3i D\u01B0\u1EE1ng",
+      "unsorted": "Ch\u01B0a Ph\u00E2n Lo\u1EA1i",
+      "trash": "Th\u00F9ng R\u00E1c",
+      "settings": "Setting"
+    }
+  }
+}

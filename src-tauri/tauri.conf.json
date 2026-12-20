@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "HoYo Launcher Mods",
+  "identifier": "com.hoyolauncher.mods",
+  "version": "3.0.0",
+  "build": {
+    "beforeDevCommand": "npm.cmd run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm.cmd run build",
+    "frontendDist": "../frontend/dist"
+  },
+  "app": {
+    "windows": [{
+      "label": "main", "title": "HoYo Launcher Mods", "width": 924, "height": 595,
+      "minWidth": 672, "minHeight": 462, "center": true, "decorations": false,
+      "resizable": true, "backgroundColor": "#11141d"
+    }],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost; font-src 'self'; script-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico", "icons/icon.png"]
+  }
+}

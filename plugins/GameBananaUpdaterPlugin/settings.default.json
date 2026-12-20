@@ -1,0 +1,34 @@
+{
+  "autoCheck": true,
+  "lastAutoCheckUtc": 0,
+  "entries": [
+    {
+      "id": "c0a06380df56419ba028b7abd519e5ea",
+      "name": "Adventure Map+",
+      "url": "https://gamebanana.com/mods/download/434773#FileInfo_1876199",
+      "targetFolder": "%DATA%\\Effects\\Bản đồ\\Adventure Map+",
+      "autoUpdate": true,
+      "trackedFileId": null,
+      "trackedVersion": null,
+      "latestFileId": null,
+      "latestVersion": null,
+      "status": "Chưa kiểm tra",
+      "lastCheckUtc": 0,
+      "lastUpdateUtc": 0
+    },
+    {
+      "id": "3b17fe40a7924f4ea1a0b9b18236dfe9",
+      "name": "FocusLines",
+      "url": "https://gamebanana.com/mods/download/626136",
+      "targetFolder": "%DATA%\\Effects\\Chỉ nguyên liệu\\FocusLines",
+      "autoUpdate": true,
+      "trackedFileId": null,
+      "trackedVersion": null,
+      "latestFileId": null,
+      "latestVersion": null,
+      "status": "Chưa kiểm tra",
+      "lastCheckUtc": 0,
+      "lastUpdateUtc": 0
+    }
+  ]
+}

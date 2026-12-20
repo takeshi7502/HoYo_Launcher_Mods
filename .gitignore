@@ -1,0 +1,40 @@
+# .NET / Visual Studio build outputs & caches
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+.vs/
+.idea/
+.vscode/
+*.user
+*.rsuser
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+project.lock.json
+project.fragment.lock.json
+artifacts/
+dist/
+publish/
+
+# Rust / Tauri frontend and build outputs
+node_modules/
+target/
+src-tauri/gen/
+
+# Runtime / WebView2 / Live2D outputs & external proprietary SDK DLL
+*.WebView2/
+src/Live2DCSharpPet/Live2DPet/
+src/Live2DCSharpPet/AlyaPet/Live2DCubismCore.dll
+
+# End-user mod data, 3DMigoto & temporary update dirs
+HoYoData/
+Data Mods/
+3DMigoto/
+StarLuxe/
+StarLuxe.UpdateKeep/
+launcher Update.tmp/
+launcher Update.download/
+*.log
+*.bak

@@ -1,0 +1,148 @@
+<Window x:Class="HoYoLauncherUpdate.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="HoYo Launcher Update"
+        Width="560" Height="660"
+        WindowStartupLocation="CenterScreen"
+        Topmost="True"
+        ResizeMode="CanMinimize"
+        Background="#0E1118"
+        Foreground="White"
+        FontFamily="Segoe UI"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display"
+        AllowDrop="True"
+        DragOver="Window_DragOver"
+        DragLeave="Window_DragLeave"
+        Drop="Window_Drop">
+    <Window.Resources>
+        <SolidColorBrush x:Key="AccentBrush" Color="#5B8DEF" />
+        <SolidColorBrush x:Key="GoodBrush" Color="#6FD08C" />
+        <SolidColorBrush x:Key="BadBrush" Color="#FF7A7A" />
+        <SolidColorBrush x:Key="MutedBrush" Color="#767C88" />
+        <Style x:Key="DarkButton" TargetType="Button">
+            <Setter Property="Background" Value="#1C2230" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderBrush" Value="#333C4E" />
+            <Setter Property="Padding" Value="16,9" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                                CornerRadius="9" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#26304A" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#43506A" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Background" Value="#151922" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#222835" />
+                                <Setter Property="Foreground" Value="#5A6270" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Margin="28,24,28,4">
+            <TextBlock Text="HoYo Launcher Update" FontSize="21" FontWeight="SemiBold" Foreground="White" />
+            <TextBlock Text="Trình cập nhật cho HoYo Launcher Mods" FontSize="12" Foreground="#9AA3AF" Margin="1,4,0,0" />
+        </StackPanel>
+        <ScrollViewer Grid.Row="1" Margin="28,14,28,10" VerticalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <Border x:Name="DropZone" Height="200" CornerRadius="14" Background="#141820"
+                        BorderBrush="#2A3242" BorderThickness="2">
+                    <Grid>
+                        <Rectangle x:Name="DropZoneOutline" Fill="Transparent" Stroke="#2A3242"
+                                   StrokeThickness="2" StrokeDashArray="6 5" RadiusX="12" RadiusY="12"
+                                   Margin="-1" IsHitTestVisible="False" />
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24,0">
+                            <TextBlock Text="&#x1F4E6;" FontSize="38" HorizontalAlignment="Center" />
+                            <TextBlock Text="Kéo thả file .zip hoặc .7z bản cập nhật vào đây" FontSize="14.5"
+                                       FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Center"
+                                       TextAlignment="Center" Margin="0,10,0,0" />
+                            <TextBlock Text="kéo thả ở bất kỳ vị trí nào trên cửa sổ" FontSize="11"
+                                       Foreground="#767C88" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                            <Button x:Name="BrowseButton" Content="&#x1F4C2; Duyệt file .zip / .7z"
+                                    Style="{StaticResource DarkButton}" Margin="0,12,0,0"
+                                    HorizontalAlignment="Center" Click="BrowseButton_Click" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Button x:Name="DownloadLatestButton" Style="{StaticResource DarkButton}"
+                        HorizontalAlignment="Stretch" Margin="0,14,0,0"
+                        Click="DownloadLatestButton_Click"
+                        Content="&#x2B07;&#xFE0F; Tải Xuống Bản Cập Nhật Mới Nhất" />
+                <TextBlock x:Name="DownloadHintText" FontSize="10.5" Foreground="#5F6774"
+                           TextWrapping="Wrap" Margin="2,7,2,0"
+                           Text="Tự tải gói .zip/.7z mới nhất từ GitHub Releases rồi tự xác minh — dùng khi không có sẵn file. Nếu mất mạng vẫn kéo thả file .zip/.7z vào ô phía trên như bình thường." />
+                <Border x:Name="FileInfoPanel" CornerRadius="10" Background="#10141D"
+                        BorderBrush="#1F232B" BorderThickness="1" Padding="14,10" Margin="0,14,0,0"
+                        Visibility="Collapsed">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#x1F4CE;" FontSize="13" VerticalAlignment="Center" />
+                            <TextBlock x:Name="ZipNameText" FontSize="13" FontWeight="SemiBold"
+                                       Foreground="White" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock x:Name="ZipSizeText" FontSize="11" Foreground="#767C88" Margin="24,3,0,0" />
+                    </StackPanel>
+                </Border>
+                <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                    <Button x:Name="VerifyButton" Content="&#x1F50D; Xác minh bản cập nhật"
+                            Style="{StaticResource DarkButton}" Background="#5B8DEF" BorderBrush="#5B8DEF"
+                            IsEnabled="False" Click="VerifyButton_Click" />
+                    <Button x:Name="UpdateButton" Content="&#x26A1; Tiến hành Update"
+                            Style="{StaticResource DarkButton}" Background="#3E9E5B" BorderBrush="#3E9E5B"
+                            Margin="10,0,0,0" Visibility="Collapsed" Click="UpdateButton_Click" />
+                </StackPanel>
+                <ProgressBar x:Name="ProgressB" Height="6" Background="#1B212C" Foreground="#5B8DEF"
+                             BorderThickness="0" Margin="0,16,0,0" Visibility="Collapsed" />
+                <TextBlock x:Name="StatusText" FontSize="11.5" Foreground="#9AA3AF" TextWrapping="Wrap"
+                           Margin="2,10,2,0" Visibility="Collapsed" />
+                <Border x:Name="SummaryPanel" CornerRadius="10" Background="#121915"
+                        BorderBrush="#24502F" BorderThickness="1" Padding="14,10" Margin="0,14,0,0"
+                        Visibility="Collapsed">
+                    <TextBlock x:Name="SummaryText" FontSize="12" Foreground="#6FD08C" TextWrapping="Wrap" />
+                </Border>
+                <Border x:Name="ErrorPanel" CornerRadius="10" Background="#191212"
+                        BorderBrush="#5A2B2B" BorderThickness="1" Padding="14,10" Margin="0,14,0,0"
+                        Visibility="Collapsed">
+                    <TextBlock x:Name="ErrorText" FontSize="12" Foreground="#FF7A7A" TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+        <TextBlock Grid.Row="2" Margin="28,6,28,16" FontSize="10.5" Foreground="#5F6774"
+                   TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center"
+                   Text="An toàn: chỉ thay thế đúng thư mục «HoYo Launcher Mods» — 3DMigoto, Data Mods và file .bat khác hoàn toàn không bị ảnh hưởng." />
+        <Grid x:Name="SuccessOverlay" Grid.Row="0" Grid.RowSpan="3" Background="#0E1118"
+              Visibility="Collapsed">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock Text="&#x2705;" FontSize="54" HorizontalAlignment="Center" />
+                <TextBlock Text="Update Thành Công" FontSize="24" FontWeight="Bold" Foreground="#6FD08C"
+                           HorizontalAlignment="Center" Margin="0,18,0,0" />
+                <TextBlock Text="Chúc Bạn Có Một Trải Nghiệm Vui Vẻ" FontSize="14" Foreground="#9AA3AF"
+                           HorizontalAlignment="Center" Margin="0,8,0,0" />
+                <TextBlock x:Name="CountdownText" Text="Đang mở lại HoYo Launcher..." FontSize="11"
+                           Foreground="#5F6774" HorizontalAlignment="Center" Margin="0,16,0,0" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

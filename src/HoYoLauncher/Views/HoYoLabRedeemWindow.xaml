@@ -1,0 +1,145 @@
+<Window
+    x:Class="HoYoLauncherModsWinUI.Views.HoYoLabRedeemWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:beh="using:HoYoLauncherModsWinUI.Behaviors">
+    <Grid x:Name="RootGrid" Background="{ThemeResource AppWindowBgBrush}" Padding="16" RowSpacing="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid Grid.Row="0" ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
+                <TextBlock Text="{StaticResource '🎁 ĐỔI MÃ QUÀ (GIFT CODE)'}" FontSize="18" FontWeight="SemiBold"
+                           Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                <TextBlock x:Name="StatusText" FontSize="11" TextWrapping="Wrap"
+                           Foreground="{ThemeResource AppTextTertiaryBrush}"
+                           Text="{StaticResource 'Đang chuẩn bị...'}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button x:Name="StartButton" beh:HoverPress.Enabled="True" Click="Start_Click"
+                        Content="{StaticResource '▶ Nhập tự động'}" FontSize="12" Padding="14,9" CornerRadius="10"
+                        Background="{ThemeResource AppAccentSoftBrush}"
+                        BorderBrush="{ThemeResource AppAccentBrush}" BorderThickness="1"
+                        Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                <Button x:Name="StopButton" beh:HoverPress.Enabled="True" Click="Stop_Click"
+                        Content="{StaticResource '⏹ Dừng'}" IsEnabled="False"
+                        FontSize="12" Padding="12,9" CornerRadius="10"
+                        Background="{ThemeResource AppFieldBrush}"
+                        BorderBrush="{ThemeResource AppGlassBorderBrush}" BorderThickness="1"
+                        Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                <Button beh:HoverPress.Enabled="True" Click="Refresh_Click"
+                        Content="{StaticResource '🔄 Làm mới danh sách'}"
+                        FontSize="12" Padding="12,9" CornerRadius="10"
+                        Background="{ThemeResource AppFieldBrush}"
+                        BorderBrush="{ThemeResource AppGlassBorderBrush}" BorderThickness="1"
+                        Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                <Button beh:HoverPress.Enabled="True" Click="OpenExternal_Click"
+                        Content="{StaticResource '🔗 Mở ngoài'}"
+                        FontSize="12" Padding="12,9" CornerRadius="10"
+                        Background="{ThemeResource AppFieldBrush}"
+                        BorderBrush="{ThemeResource AppGlassBorderBrush}" BorderThickness="1"
+                        Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                <Button beh:HoverPress.Enabled="True" Click="Close_Click"
+                        Content="{StaticResource '✕ Đóng'}"
+                        FontSize="12" Padding="12,9" CornerRadius="10"
+                        Background="{ThemeResource AppFieldBrush}"
+                        BorderBrush="{ThemeResource AppGlassBorderBrush}" BorderThickness="1"
+                        Foreground="{ThemeResource AppTextPrimaryBrush}" />
+            </StackPanel>
+        </Grid>
+        <Grid Grid.Row="1" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="380" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid Grid.Column="0" RowSpacing="10">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <StackPanel Grid.Row="0" Spacing="6">
+                    <TextBlock Text="{StaticResource 'MÁY CHỦ ĐỔI MÃ'}" FontSize="11" FontWeight="SemiBold"
+                               Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                    <ComboBox x:Name="ServerBox" HorizontalAlignment="Stretch"
+                              DisplayMemberPath="DisplayName"
+                              SelectionChanged="ServerBox_SelectionChanged" />
+                    <TextBlock FontSize="10" TextWrapping="Wrap"
+                               Foreground="{ThemeResource AppTextTertiaryBrush}"
+                               Text="{StaticResource 'Máy chủ phải khớp với nơi tạo nhân vật (Asia / America / Europe / TW, HK, MO). Trang web sẽ tự lấy tên nhân vật sau khi chọn.'}" />
+                </StackPanel>
+                <Border Grid.Row="1" CornerRadius="12"
+                        Background="{ThemeResource AppFieldBrush}"
+                        BorderBrush="{ThemeResource AppGlassBorderBrush}" BorderThickness="1"
+                        Padding="10">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl x:Name="CodeList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Margin="0,2" Padding="8,6" CornerRadius="8"
+                                            Background="{ThemeResource AppGlassBrush}">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock Text="{Binding Code}" FontSize="12"
+                                                       FontFamily="Consolas" FontWeight="SemiBold"
+                                                       Foreground="{ThemeResource AppTextPrimaryBrush}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Note}" FontSize="10"
+                                                       Foreground="{ThemeResource AppTextTertiaryBrush}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Border>
+            </Grid>
+            <Grid Grid.Column="1">
+                <Border CornerRadius="12" Background="White"
+                        BorderBrush="{ThemeResource AppGlassBorderBrush}" BorderThickness="1">
+                    <WebView2 x:Name="webView" />
+                </Border>
+                <WebView2 x:Name="loginWeb" Visibility="Collapsed" />
+                <Border x:Name="ErrorPanel" CornerRadius="12" Visibility="Collapsed"
+                        Background="{ThemeResource AppGlassStrongBrush}">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8"
+                                MaxWidth="520">
+                        <TextBlock x:Name="ErrorTitle" FontSize="15" FontWeight="SemiBold"
+                                   TextAlignment="Center" TextWrapping="Wrap"
+                                   Foreground="{ThemeResource AppTextPrimaryBrush}"
+                                   Text="{StaticResource '⚠️ Không mở được trang đổi mã'}" />
+                        <TextBlock x:Name="ErrorDetail" FontSize="12" TextWrapping="Wrap"
+                                   TextAlignment="Center"
+                                   Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                            <Button HorizontalAlignment="Center" beh:HoverPress.Enabled="True"
+                                    Click="Login_Click" Content="{StaticResource '🔐 Đăng nhập tài khoản'}"
+                                    FontSize="12" Padding="14,9" CornerRadius="10"
+                                    Background="{ThemeResource AppAccentSoftBrush}"
+                                    BorderBrush="{ThemeResource AppAccentBrush}" BorderThickness="1"
+                                    Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                            <Button HorizontalAlignment="Center" beh:HoverPress.Enabled="True"
+                                    Click="OpenExternal_Click" Content="{StaticResource '🔗 Mở bằng trình duyệt mặc định'}"
+                                    FontSize="12" Padding="14,9" CornerRadius="10"
+                                    Background="{ThemeResource AppFieldBrush}"
+                                    BorderBrush="{ThemeResource AppGlassBorderBrush}" BorderThickness="1"
+                                    Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+        <Border Grid.Row="2" CornerRadius="12" Padding="10"
+                Background="{ThemeResource AppFieldBrush}"
+                BorderBrush="{ThemeResource AppGlassBorderBrush}" BorderThickness="1">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="120">
+                <StackPanel x:Name="LogPanel" Spacing="2" />
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</Window>
