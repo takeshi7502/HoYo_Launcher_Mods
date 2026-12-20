@@ -43,6 +43,8 @@ import {
     type Snapshot,
     type Settings,
     type Issue,
+    type OrFixStatus,
+    type OrFixUpdateResult,
 } from "./types";
 import {
     Button,
@@ -58,6 +60,7 @@ import {
     Shortcut,
     Switch,
     Tag,
+    call,
     choose,
 } from "./ui";
 
@@ -1079,13 +1082,28 @@ export function TrashPage({ ctx }: { ctx: AppContext }) {
 
 export function FixPage({ ctx }: { ctx: AppContext }) {
     const [scope, setScope] = useState("all");
+    const [faceFix, setFaceFix] = useState(false);
     const [issues, setIssues] = useState<Issue[] | null>(null);
     const [selected, setSelected] = useState<string[]>([]);
+    const [orfix, setOrfix] = useState<OrFixStatus | null>(null);
     const fixableCount = new Set(issues?.filter((i) => i.fixable).map((i) => i.path)).size;
     const manualCount = issues?.filter((i) => !i.fixable).length || 0;
-    async function scan() {
+    useEffect(() => {
+        if (!ctx.data.configured) return;
+        let alive = true;
+        void call<OrFixStatus>("orfix_status")
+            .then((st) => {
+                if (alive) setOrfix(st);
+            })
+            .catch(() => {});
+        return () => {
+            alive = false;
+        };
+    }, [ctx.data.configured, ctx.data.settings.modsPath]);
+    async function scan(nextFaceFix = faceFix) {
         const r = await ctx.run<Issue[]>("scan_mods", {
             category: scope === "all" ? null : scope,
+            faceFix: nextFaceFix,
         });
         if (r) {
             setIssues(r);
@@ -1098,30 +1116,79 @@ export function FixPage({ ctx }: { ctx: AppContext }) {
     async function apply() {
         const result = await ctx.run<{ snapshot: Snapshot; count: number }>(
             "fix_mods",
-            { paths: selected },
+            { paths: selected, faceFix },
         );
         if (result) {
             ctx.setData(result.snapshot);
             ctx.notify(`Đã sửa ${result.count} tệp`);
-            await scan();
+            await scan(faceFix);
+        }
+    }
+    async function updateOrfix() {
+        const res = await ctx.run<OrFixUpdateResult>("update_orfix");
+        if (res) {
+            setOrfix(res.status);
+            ctx.notify(res.message);
         }
     }
     return (
         <div className="page">
             <PageHeader
                 title="Fix Mods"
-                description="Kiểm tra tệp INI, DDS, tài nguyên và các lệnh ORFix / NNFix."
+                description="Sửa lỗi nhân vật ám xanh/vàng (ORFix / NNFix, mod gộp, lệch slot ps-t), TexFx, Face Fix và cập nhật ORFix.ini."
                 actions={
-                    <Button
-                        variant="primary"
-                        icon={Search}
-                        onClick={() => void scan()}
-                        disabled={ctx.busy || !ctx.data.configured}
-                    >
-                        Quét mod
-                    </Button>
+                    <div className="inline-actions">
+                        <Button
+                            icon={RefreshCw}
+                            onClick={() => void updateOrfix()}
+                            disabled={ctx.busy || !ctx.data.configured}
+                        >
+                            Cập nhật ORFix.ini
+                        </Button>
+                        <Button
+                            variant="primary"
+                            icon={Search}
+                            onClick={() => void scan()}
+                            disabled={ctx.busy || !ctx.data.configured}
+                        >
+                            Quét mod
+                        </Button>
+                    </div>
                 }
             />
+            {orfix && (
+                <div
+                    className="inline-actions"
+                    style={{
+                        flexWrap: "wrap",
+                        gap: 8,
+                        marginBottom: 12,
+                        alignItems: "center",
+                    }}
+                >
+                    <Tag kind={orfix.orfixExists ? "green" : "red"}>
+                        {orfix.orfixExists
+                            ? `ORFix.ini${orfix.version ? ` v${orfix.version}` : ""}`
+                            : "Thiếu ORFix.ini trong thư mục Mods"}
+                    </Tag>
+                    <Tag kind={orfix.orfixApiExists ? "green" : "amber"}>
+                        {orfix.orfixApiExists ? "ORFixAPI.ini sẵn sàng" : "Thiếu ORFixAPI.ini"}
+                    </Tag>
+                    {orfix.texfxTarget && (
+                        <Tag kind="accent">TexFx đã cài</Tag>
+                    )}
+                    {orfix.duplicates.length > 0 && (
+                        <Tag kind="amber">
+                            Trùng {orfix.duplicates.length} file ORFix trong thư mục con
+                        </Tag>
+                    )}
+                    {!orfix.orfixExists && orfix.modsPathReady && (
+                        <span className="muted">
+                            Thiếu ORFix.ini sẽ khiến nhân vật vẫn bị ám xanh dù INI đã sửa — bấm «Cập nhật ORFix.ini» để tải.
+                        </span>
+                    )}
+                </div>
+            )}
             <div className="metric-grid">
                 <Metric
                     icon={Package}
@@ -1148,7 +1215,24 @@ export function FixPage({ ctx }: { ctx: AppContext }) {
             <Section
                 title="Kết quả chẩn đoán"
                 actions={
-                    <div className="inline-actions">
+                    <div className="inline-actions" style={{ flexWrap: "wrap" }}>
+                        <label
+                            className="inline-actions"
+                            style={{ gap: 6, cursor: "pointer", fontSize: 13 }}
+                            title="Bật nếu nhân vật bị mất makeup hoặc xuất hiện vòng trắng trên mặt sau khi dùng ORFix"
+                        >
+                            <input
+                                type="checkbox"
+                                checked={faceFix}
+                                disabled={ctx.busy}
+                                onChange={(e) => {
+                                    const next = e.target.checked;
+                                    setFaceFix(next);
+                                    if (issues !== null) void scan(next);
+                                }}
+                            />
+                            <span>Face Fix</span>
+                        </label>
                         <select
                             aria-label="Phạm vi quét"
                             value={scope}
@@ -1174,7 +1258,7 @@ export function FixPage({ ctx }: { ctx: AppContext }) {
             >
                 {issues !== null && manualCount > 0 && (
                     <p className="muted" style={{ marginBottom: 12 }}>
-                        {manualCount} vấn đề cần kiểm tra thủ công. Launcher tự sửa các cấu hình ORFix / NNFix đủ điều kiện. File DDS, IB hoặc tài nguyên thiếu cần được khôi phục từ gói mod gốc. INI và thư mục có tiền tố DISABLED được bỏ qua khi quét.
+                        {manualCount} vấn đề cần kiểm tra thủ công. Launcher tự sửa ORFix / NNFix (gồm mod gộp nhánh if/else, sắp xếp lại slot ps-t lệch gây ám xanh, đổi sai ORFix↔NNFix, TexFx và Face Fix tùy chọn). File DDS/IB thiếu cần khôi phục từ gói mod gốc. INI và thư mục tiền tố DISABLED được bỏ qua.
                     </p>
                 )}
                 {issues === null ? (

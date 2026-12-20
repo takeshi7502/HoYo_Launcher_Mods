@@ -119,6 +119,19 @@ export interface Issue {
     message: string;
     fixable: boolean;
 }
+export interface OrFixStatus {
+    modsPathReady: boolean;
+    orfixExists: boolean;
+    orfixApiExists: boolean;
+    version: string | null;
+    duplicates: string[];
+    texfxTarget: string | null;
+}
+export interface OrFixUpdateResult {
+    updated: boolean;
+    message: string;
+    status: OrFixStatus;
+}
 export const categories: Record<Category, string> = {
     characters: "Nhân vật",
     weapons: "Vũ khí",

@@ -218,3 +218,262 @@ fn scan_skips_disabled_variants_and_keeps_real_missing_resources() {
     );
     assert_eq!(fs::read_to_string(&issues[0].path).unwrap(), missing);
 }
+
+#[test]
+fn fix_merged_mod_branches_and_slot_reordering() {
+    let fixture = Fixture::new();
+    let source = fixture.0.join("MergedGreen");
+    fs::create_dir(&source).unwrap();
+    let original = concat!(
+        "[TextureOverrideHeroBody]\r\n",
+        "hash = 12345678\r\n",
+        "if $swapvar == 0\r\n",
+        "    ps-t0 = ResourceHeroBodyDiffuse\r\n",
+        "    ps-t1 = ResourceHeroBodyLightMap\r\n",
+        "    ps-t2 = ResourceHeroBodyNormalMap\r\n",
+        "else if $swapvar == 1\r\n",
+        "    ps-t0 = ResourceHeroDressLightMap\r\n",
+        "    ps-t1 = ResourceHeroDressDiffuse\r\n",
+        "endif\r\n",
+    );
+    fs::write(source.join("merged.ini"), original).unwrap();
+    let mut store = Store::new(fixture.0.join("config"));
+    store
+        .create(Settings {
+            data_path: fixture.0.join("Data Mods").to_string_lossy().into_owned(),
+            ..Default::default()
+        })
+        .unwrap();
+    mods::import(&mut store, &source, "characters", "Hero").unwrap();
+
+    let issues = fix::scan(&store, None);
+    let fixable: Vec<_> = issues.iter().filter(|i| i.fixable).collect();
+    assert_eq!(fixable.len(), 2);
+    let ini_path = fixable[0].path.clone();
+
+    assert_eq!(fix::apply(&mut store, vec![ini_path.clone()]).unwrap(), 1);
+    let after = fs::read_to_string(&ini_path).unwrap();
+    let expected = concat!(
+        "[TextureOverrideHeroBody]\r\n",
+        "hash = 12345678\r\n",
+        "if $swapvar == 0\r\n",
+        "    ps-t0 = ResourceHeroBodyNormalMap\r\n",
+        "    ps-t1 = ResourceHeroBodyDiffuse\r\n",
+        "    ps-t2 = ResourceHeroBodyLightMap\r\n",
+        "    run = CommandList\\global\\ORFix\\ORFix\r\n",
+        "else if $swapvar == 1\r\n",
+        "    ps-t0 = ResourceHeroDressDiffuse\r\n",
+        "    ps-t1 = ResourceHeroDressLightMap\r\n",
+        "    run = CommandList\\global\\ORFix\\NNFix\r\n",
+        "endif\r\n",
+    );
+    assert_eq!(after, expected);
+    assert!(fix::scan(&store, None).is_empty());
+
+    let history = store.db.fix_history[0]["id"].as_str().unwrap().to_owned();
+    fix::undo(&mut store, &history).unwrap();
+    assert_eq!(fs::read_to_string(&ini_path).unwrap(), original);
+}
+
+#[test]
+fn fix_wrong_orfix_nnfix_and_four_slot_nnfix() {
+    let fixture = Fixture::new();
+    let source = fixture.0.join("WrongFix");
+    fs::create_dir(&source).unwrap();
+    let original = concat!(
+        "[TextureOverrideHead]\n",
+        "hash = aabbccdd\n",
+        "ps-t0 = ResourceHeadDiffuse\n",
+        "ps-t1 = ResourceHeadLightMap\n",
+        "run = CommandList\\global\\ORFix\\ORFix\n",
+        "\n",
+        "[TextureOverrideBody]\n",
+        "hash = 11223344\n",
+        "ps-t0 = ResourceBodyNormalMap\n",
+        "ps-t1 = ResourceBodyDiffuse\n",
+        "ps-t2 = ResourceBodyLightMap\n",
+        "run = CommandList\\global\\ORFix\\NNFix\n",
+        "\n",
+        "[TextureOverrideDress]\n",
+        "hash = 55667788\n",
+        "ps-t0 = ResourceDressDiffuse\n",
+        "ps-t1 = ResourceDressLightMap\n",
+        "ps-t2 = ResourceDressMetalMap\n",
+        "ps-t3 = ResourceDressShadowRamp\n",
+    );
+    fs::write(source.join("mod.ini"), original).unwrap();
+    let mut store = Store::new(fixture.0.join("config"));
+    store
+        .create(Settings {
+            data_path: fixture.0.join("Data Mods").to_string_lossy().into_owned(),
+            ..Default::default()
+        })
+        .unwrap();
+    mods::import(&mut store, &source, "characters", "Hero").unwrap();
+
+    let issues = fix::scan(&store, None);
+    assert_eq!(issues.iter().filter(|i| i.fixable).count(), 3);
+    let ini_path = issues[0].path.clone();
+    assert_eq!(fix::apply(&mut store, vec![ini_path.clone()]).unwrap(), 1);
+    let after = fs::read_to_string(&ini_path).unwrap();
+    assert!(after.contains("ResourceHeadLightMap\nrun = CommandList\\global\\ORFix\\NNFix\n"));
+    assert!(after.contains("ResourceBodyLightMap\nrun = CommandList\\global\\ORFix\\ORFix\n"));
+    assert!(after.contains("ResourceDressShadowRamp\nrun = CommandList\\global\\ORFix\\NNFix\n"));
+    assert!(fix::scan(&store, None).is_empty());
+}
+
+#[test]
+fn fix_call_guard_safe002_and_excluded_sections() {
+    let fixture = Fixture::new();
+    let source = fixture.0.join("GuardedMod");
+    fs::create_dir(&source).unwrap();
+    let original = concat!(
+        "[TextureOverrideHeroBody]\n",
+        "hash = 11112222\n",
+        "run = CommandListHeroBody\n",
+        "run = CommandList\\global\\ORFix\\ORFix\n",
+        "\n",
+        "[CommandListHeroBody]\n",
+        "ps-t0 = ResourceHeroBodyNormalMap\n",
+        "ps-t1 = ResourceHeroBodyDiffuse\n",
+        "ps-t2 = ResourceHeroBodyLightMap\n",
+        "\n",
+        "[TextureOverrideHeroWeapon]\n",
+        "hash = 33334444\n",
+        "ps-t0 = ResourceWeaponDiffuse\n",
+        "ps-t1 = ResourceWeaponLightMap\n",
+        "\n",
+        "[ShaderRegexCharReflection]\n",
+        "ps-t0 = ResourceLegacy\n",
+    );
+    fs::write(source.join("mod.ini"), original).unwrap();
+    let mut store = Store::new(fixture.0.join("config"));
+    store
+        .create(Settings {
+            data_path: fixture.0.join("Data Mods").to_string_lossy().into_owned(),
+            ..Default::default()
+        })
+        .unwrap();
+    mods::import(&mut store, &source, "characters", "Hero").unwrap();
+
+    let issues = fix::scan(&store, None);
+    assert_eq!(issues.iter().filter(|i| i.fixable).count(), 0);
+    assert_eq!(issues.len(), 1);
+    assert!(issues[0].message.contains("ShaderRegexCharReflection"));
+}
+
+#[test]
+fn fix_face_opt_in_and_texfx_transparency() {
+    let fixture = Fixture::new();
+    let mods_path = fixture.0.join("Mods");
+    fs::create_dir(&mods_path).unwrap();
+    fs::write(
+        mods_path.join("TexFx.ini"),
+        "[CommandList\\TexFx\\Transparency.1]\n",
+    )
+    .unwrap();
+    let source = fixture.0.join("FaceTexFx");
+    fs::create_dir(&source).unwrap();
+    let original = concat!(
+        "[TextureOverrideHeroFaceHeadDiffuse]\n",
+        "hash = aaaa1111\n",
+        "ps-t0 = ResourceHeroFaceHeadDiffuse\n",
+        "\n",
+        "[TextureOverrideHeroDress]\n",
+        "hash = bbbb2222\n",
+        "ps-t0 = ResourceHeroDressDiffuse\n",
+        "ps-t1 = ResourceHeroDressLightMap\n",
+        "ps-t69 = ResourceHeroDressTexFx\n",
+    );
+    fs::write(source.join("mod.ini"), original).unwrap();
+    let mut store = Store::new(fixture.0.join("config"));
+    store
+        .create(Settings {
+            data_path: fixture.0.join("Data Mods").to_string_lossy().into_owned(),
+            mods_path: mods_path.to_string_lossy().into_owned(),
+            ..Default::default()
+        })
+        .unwrap();
+    mods::import(&mut store, &source, "characters", "Hero").unwrap();
+
+    // Default scan (face_fix = false): Face is warning-only, Dress gets NNFix + TexFx.
+    let issues_default = fix::scan_with_options(&store, None, fix::FixOptions { face_fix: false });
+    assert!(issues_default
+        .iter()
+        .any(|i| !i.fixable && i.message.contains("Face Fix")));
+    let ini_path = issues_default[0].path.clone();
+    assert_eq!(
+        fix::apply_with_options(
+            &mut store,
+            vec![ini_path.clone()],
+            fix::FixOptions { face_fix: false }
+        )
+        .unwrap(),
+        1
+    );
+    let after_default = fs::read_to_string(&ini_path).unwrap();
+    assert!(after_default.contains("ps-t0 = ResourceHeroFaceHeadDiffuse"));
+    assert!(after_default.contains("run = CommandList\\TexFx\\Transparency.1"));
+    assert!(after_default.contains("run = CommandList\\global\\ORFix\\NNFix"));
+
+    // Opt-in scan (face_fix = true): converts Face ps-t0 -> this.
+    let issues_face = fix::scan_with_options(&store, None, fix::FixOptions { face_fix: true });
+    assert_eq!(issues_face.iter().filter(|i| i.fixable).count(), 1);
+    assert_eq!(
+        fix::apply_with_options(
+            &mut store,
+            vec![ini_path.clone()],
+            fix::FixOptions { face_fix: true }
+        )
+        .unwrap(),
+        1
+    );
+    let after_face = fs::read_to_string(&ini_path).unwrap();
+    assert!(after_face.contains("this = ResourceHeroFaceHeadDiffuse"));
+    assert!(!after_face.contains("ps-t0 = ResourceHeroFaceHeadDiffuse"));
+    assert!(fix::scan_with_options(&store, None, fix::FixOptions { face_fix: true }).is_empty());
+}
+
+#[test]
+fn orfix_status_version_validation_and_duplicates() {
+    let fixture = Fixture::new();
+    let mods_path = fixture.0.join("Mods");
+    let sub = mods_path.join("SomeMod");
+    let disabled = mods_path.join("DISABLED_Old");
+    fs::create_dir_all(&sub).unwrap();
+    fs::create_dir_all(&disabled).unwrap();
+
+    let mut valid_orfix = String::from(
+        "namespace = global\\ORFix\n; ORFix.ini Version 0.9.21\n[CommandListORFix]\n[CommandListNNFix]\n",
+    );
+    valid_orfix.push_str(&"; padding\n".repeat(120));
+    let valid_api =
+        "[CommandListSetTextures]\n; api padding padding padding padding padding padding\n";
+
+    assert!(fix::validate_orfix_bytes(valid_orfix.as_bytes()).is_ok());
+    assert!(fix::validate_orfix_bytes(b"too short").is_err());
+    assert!(fix::validate_orfix_api_bytes(valid_api.as_bytes()).is_ok());
+    assert!(fix::validate_orfix_api_bytes(b"bad").is_err());
+
+    fs::write(mods_path.join("ORFix.ini"), &valid_orfix).unwrap();
+    fs::write(mods_path.join("ORFixAPI.ini"), valid_api).unwrap();
+    fs::write(sub.join("ORFix.ini"), &valid_orfix).unwrap();
+    fs::write(disabled.join("ORFix.ini"), &valid_orfix).unwrap();
+
+    let mut store = Store::new(fixture.0.join("config"));
+    store
+        .create(Settings {
+            data_path: fixture.0.join("Data Mods").to_string_lossy().into_owned(),
+            mods_path: mods_path.to_string_lossy().into_owned(),
+            ..Default::default()
+        })
+        .unwrap();
+
+    let status = fix::orfix_status(&store);
+    assert!(status.mods_path_ready);
+    assert!(status.orfix_exists);
+    assert!(status.orfix_api_exists);
+    assert_eq!(status.version.as_deref(), Some("0.9.21"));
+    assert_eq!(status.duplicates.len(), 1);
+    assert!(status.duplicates[0].ends_with("ORFix.ini"));
+}

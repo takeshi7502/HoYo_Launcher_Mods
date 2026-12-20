@@ -219,16 +219,51 @@ fn remove_collection(state: State<AppState>, id: String) -> Result<Value> {
 async fn scan_mods(
     state: State<'_, AppState>,
     category: Option<String>,
+    face_fix: Option<bool>,
 ) -> Result<Vec<fix::Issue>> {
     let s = state.lock()?;
-    Ok(fix::scan(&s, category.as_deref()))
+    let opts = fix::FixOptions {
+        face_fix: face_fix.unwrap_or(false),
+    };
+    Ok(fix::scan_with_options(&s, category.as_deref(), opts))
 }
 
 #[tauri::command]
-async fn fix_mods(state: State<'_, AppState>, paths: Vec<String>) -> Result<Value> {
+async fn fix_mods(
+    state: State<'_, AppState>,
+    paths: Vec<String>,
+    face_fix: Option<bool>,
+) -> Result<Value> {
     let mut s = state.lock()?;
-    let count = fix::apply(&mut s, paths)?;
+    let opts = fix::FixOptions {
+        face_fix: face_fix.unwrap_or(false),
+    };
+    let count = fix::apply_with_options(&mut s, paths, opts)?;
     Ok(json!({"snapshot":s.snapshot(),"count":count}))
+}
+
+#[tauri::command]
+fn orfix_status(state: State<AppState>) -> Result<fix::OrFixStatus> {
+    let s = state.lock()?;
+    Ok(fix::orfix_status(&s))
+}
+
+#[tauri::command]
+async fn update_orfix(state: State<'_, AppState>) -> Result<fix::OrFixUpdateResult> {
+    let mods_path = {
+        let s = state.lock()?;
+        PathBuf::from(&s.db.settings.mods_path)
+    };
+    let (updated, message) = fix::update_orfix(&mods_path).await?;
+    let status = {
+        let s = state.lock()?;
+        fix::orfix_status(&s)
+    };
+    Ok(fix::OrFixUpdateResult {
+        updated,
+        message,
+        status,
+    })
 }
 
 #[tauri::command]
@@ -509,6 +544,8 @@ fn main() {
             remove_collection,
             scan_mods,
             fix_mods,
+            orfix_status,
+            update_orfix,
             undo_fix,
             game_status,
             launch_game,
