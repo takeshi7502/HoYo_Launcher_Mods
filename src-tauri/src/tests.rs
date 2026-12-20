@@ -1,5 +1,5 @@
 use crate::{
-    fix, mods,
+    fix, gi_fix, mods,
     store::{self, Settings, Store},
 };
 use serde_json::{json, Value};
@@ -476,4 +476,206 @@ fn orfix_status_version_validation_and_duplicates() {
     assert_eq!(status.version.as_deref(), Some("0.9.21"));
     assert_eq!(status.duplicates.len(), 1);
     assert!(status.duplicates[0].ends_with("ORFix.ini"));
+}
+
+#[test]
+fn gi72_hash_and_blend_remap_with_undo() {
+    let fixture = Fixture::new();
+    let source = fixture.0.join("LegacyPack");
+    fs::create_dir(&source).unwrap();
+    // Includes 5.4 Mavuika (4e654846 -> 00088f8d), 7.2 Odette (1ef5195e -> 6e92bf69),
+    // and 4.1 Diluc (56159d74 -> dff0b253, which also triggers Diluc Base VG remap).
+    let original_ini = concat!(
+        "[TextureOverrideDiluc]\r\n",
+        "hash = 56159d74\r\n",
+        "[TextureOverrideMavuika]\r\n",
+        "hash = 4e654846\r\n",
+        "[TextureOverrideOdette]\r\n",
+        "hash = 1ef5195e\r\n",
+    );
+    fs::write(source.join("pack.ini"), original_ini).unwrap();
+    // Construct a valid 32-byte-stride blend.buf vertex: weight[0]=1.0, idx[0]=0 -> Diluc remap[0]=77
+    let mut blend = vec![0u8; 32];
+    blend[0..4].copy_from_slice(&1.0f32.to_le_bytes());
+    blend[16..20].copy_from_slice(&0u32.to_le_bytes());
+    fs::write(source.join("DilucBlend.buf"), &blend).unwrap();
+
+    let mut store = Store::new(fixture.0.join("config"));
+    store
+        .create(Settings {
+            data_path: fixture.0.join("Data Mods").to_string_lossy().into_owned(),
+            ..Default::default()
+        })
+        .unwrap();
+    mods::import(&mut store, &source, "characters", "Diluc").unwrap();
+
+    let issues = gi_fix::scan(&store, None);
+    assert_eq!(issues.len(), 1);
+    assert!(issues[0].versions.contains(&"4.1".to_string()));
+    assert!(issues[0].versions.contains(&"4.4–4.7".to_string()));
+    assert!(issues[0].versions.contains(&"5.4".to_string()));
+    assert!(issues[0].versions.contains(&"7.2".to_string()));
+    assert_eq!(issues[0].blend_files, 1);
+
+    let ini_path = issues[0].path.clone();
+    let blend_path = PathBuf::from(&ini_path).with_file_name("DilucBlend.buf");
+    assert_eq!(
+        gi_fix::apply(&mut store, vec![ini_path.clone()]).unwrap(),
+        1
+    );
+
+    let updated_ini = fs::read_to_string(&ini_path).unwrap();
+    // 56159d74 -> dff0b253 (4.1 + Diluc VG remap) -> 5b0cb984 (4.4-4.7)
+    assert!(updated_ini.contains("5b0cb984"));
+    assert!(updated_ini.contains("00088f8d"));
+    assert!(updated_ini.contains("6e92bf69"));
+    let updated_blend = fs::read(&blend_path).unwrap();
+    let mapped_idx = u32::from_le_bytes(updated_blend[16..20].try_into().unwrap());
+    assert_eq!(mapped_idx, 77);
+
+    // Re-scanning must find 0 issues (no double remap!).
+    assert!(gi_fix::scan(&store, None).is_empty());
+
+    // Undo restores BOTH INI and binary blend.buf byte-for-byte.
+    let history_id = store.db.fix_history[0]["id"].as_str().unwrap().to_owned();
+    fix::undo(&mut store, &history_id).unwrap();
+    assert_eq!(fs::read_to_string(&ini_path).unwrap(), original_ini);
+    assert_eq!(fs::read(&blend_path).unwrap(), blend);
+}
+
+#[test]
+fn auto_classify_sync_update_trash_and_settings_persistence() {
+    let fixture = Fixture::new();
+    let data = fixture.0.join("Data Mods");
+    let mods_path = fixture.0.join("Mods");
+    let src_furina = fixture.0.join("CustomDress");
+    fs::create_dir_all(&mods_path).unwrap();
+    fs::create_dir_all(&src_furina).unwrap();
+    fs::write(
+        src_furina.join("furina.ini"),
+        "[TextureOverrideFurinaBody]\nhash = 12345678\n",
+    )
+    .unwrap();
+
+    let mut store = Store::new(fixture.0.join("config"));
+    store
+        .create(Settings {
+            data_path: data.to_string_lossy().into_owned(),
+            mods_path: mods_path.to_string_lossy().into_owned(),
+            background_image: fixture.0.join("bg.png").to_string_lossy().into_owned(),
+            background_opacity: 0.76,
+            sidebar_collapsed: true,
+            face_fix: true,
+            close_to_tray: true,
+            minimize_to_tray: true,
+            ..Default::default()
+        })
+        .unwrap();
+
+    // Default layout is list and persisted prefs survive reload.
+    assert_eq!(store.db.settings.library_layout, "list");
+    let reopened = Store::new(fixture.0.join("config"));
+    assert_eq!(reopened.db.settings.library_layout, "list");
+    assert!((reopened.db.settings.background_opacity - 0.76).abs() < 1e-6);
+    assert!(reopened.db.settings.sidebar_collapsed);
+    assert!(reopened.db.settings.face_fix);
+    assert!(reopened.db.settings.close_to_tray);
+    assert!(reopened.db.settings.minimize_to_tray);
+
+    // Auto-classification assigns CustomDress -> characters/Furina via INI header.
+    mods::import(&mut store, &src_furina, "auto", "").unwrap();
+    let imported = store.db.mods().remove(0);
+    assert_eq!(imported.category, "characters");
+    assert_eq!(imported.entity, "Furina");
+
+    // Manual folder placed in Data Mods/Characters/Raiden/ManualMod is picked up by sync_library.
+    let manual = data.join("Characters/Raiden/ManualMod");
+    fs::create_dir_all(&manual).unwrap();
+    fs::write(manual.join("raiden.ini"), "ok").unwrap();
+    assert_eq!(mods::sync_library(&mut store).unwrap(), 1);
+    assert_eq!(store.db.mods().len(), 2);
+
+    // Enable, rename & move mod while preserving active junction.
+    mods::toggle(&mut store, &imported.item.id, true).unwrap();
+    mods::update_mod(
+        &mut store,
+        &imported.item.id,
+        "Furina Gala",
+        "characters",
+        "Furina",
+    )
+    .unwrap();
+    let moved = store.db.find(&imported.item.id).unwrap();
+    assert_eq!(moved.item.name, "Furina Gala");
+    assert!(moved.item.enabled);
+    assert!(mods_path.join(&moved.item.id).join("furina.ini").is_file());
+
+    // Trash & permanently empty trash.
+    mods::trash(&mut store, &moved.item.id).unwrap();
+    assert_eq!(store.db.trash.len(), 1);
+    assert_eq!(mods::empty_trash(&mut store).unwrap(), 1);
+    assert!(store.db.trash.is_empty());
+}
+
+#[test]
+fn game_resolution_and_display_mode_args_and_persistence() {
+    assert_eq!(
+        crate::game::parse_resolution("1920x1080"),
+        Some((1920, 1080))
+    );
+    assert_eq!(crate::game::parse_resolution("1280×720"), Some((1280, 720)));
+    assert_eq!(crate::game::parse_resolution(""), None);
+    assert_eq!(crate::game::parse_resolution("100x100"), None);
+
+    let default_settings = Settings::default();
+    assert!(crate::game::game_launch_args(&default_settings).is_empty());
+
+    let windowed = Settings {
+        game_resolution: "1600x900".into(),
+        game_display_mode: "windowed".into(),
+        ..Default::default()
+    };
+    assert_eq!(
+        crate::game::game_launch_args(&windowed),
+        vec![
+            "-screen-fullscreen",
+            "0",
+            "-screen-width",
+            "1600",
+            "-screen-height",
+            "900"
+        ]
+    );
+
+    let borderless = Settings {
+        game_resolution: "1920x1080".into(),
+        game_display_mode: "borderless".into(),
+        ..Default::default()
+    };
+    assert_eq!(
+        crate::game::game_launch_args(&borderless),
+        vec![
+            "-popupwindow",
+            "-screen-fullscreen",
+            "0",
+            "-screen-width",
+            "1920",
+            "-screen-height",
+            "1080"
+        ]
+    );
+
+    let fixture = Fixture::new();
+    let mut store = Store::new(fixture.0.join("config"));
+    store
+        .create(Settings {
+            data_path: fixture.0.join("Data Mods").to_string_lossy().into_owned(),
+            game_resolution: "2560x1440".into(),
+            game_display_mode: "windowed".into(),
+            ..Default::default()
+        })
+        .unwrap();
+    let reopened = Store::new(fixture.0.join("config"));
+    assert_eq!(reopened.db.settings.game_resolution, "2560x1440");
+    assert_eq!(reopened.db.settings.game_display_mode, "windowed");
 }

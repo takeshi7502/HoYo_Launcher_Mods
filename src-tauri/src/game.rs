@@ -95,23 +95,101 @@ pub fn spawn(path: &str, args: &[String]) -> Result<Child> {
     command.args(args).spawn().map_err(store::err)
 }
 
+pub fn legacy_launcher_running() -> bool {
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snap == INVALID_HANDLE_VALUE {
+            return false;
+        }
+        let mut entry: PROCESSENTRY32W = std::mem::zeroed();
+        entry.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+        let mut ok = Process32FirstW(snap, &mut entry);
+        let mut found = false;
+        while ok != 0 {
+            let len = entry
+                .szExeFile
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(entry.szExeFile.len());
+            if String::from_utf16_lossy(&entry.szExeFile[..len])
+                .eq_ignore_ascii_case("HoYoLauncher.exe")
+            {
+                found = true;
+                break;
+            }
+            ok = Process32NextW(snap, &mut entry);
+        }
+        CloseHandle(snap);
+        found
+    }
+}
+
+pub fn parse_resolution(spec: &str) -> Option<(u32, u32)> {
+    let trimmed = spec.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let (w, h) = trimmed.split_once(['x', 'X', '×'])?;
+    let w = w.trim().parse::<u32>().ok()?;
+    let h = h.trim().parse::<u32>().ok()?;
+    if (640..=7680).contains(&w) && (480..=4320).contains(&h) {
+        Some((w, h))
+    } else {
+        None
+    }
+}
+
+pub fn game_launch_args(settings: &Settings) -> Vec<String> {
+    let mut args = Vec::new();
+    match settings.game_display_mode.as_str() {
+        "windowed" => {
+            args.push("-screen-fullscreen".into());
+            args.push("0".into());
+        }
+        "fullscreen" => {
+            args.push("-screen-fullscreen".into());
+            args.push("1".into());
+        }
+        "borderless" => {
+            args.push("-popupwindow".into());
+            args.push("-screen-fullscreen".into());
+            args.push("0".into());
+        }
+        _ => {}
+    }
+    if let Some((w, h)) = parse_resolution(&settings.game_resolution) {
+        args.push("-screen-width".into());
+        args.push(w.to_string());
+        args.push("-screen-height".into());
+        args.push(h.to_string());
+    }
+    args
+}
+
 // Let Windows show its normal UAC prompt only when the selected program requires it.
-fn start_program(exe: &str) -> Result<()> {
+fn start_program(exe: &str, args: &[String]) -> Result<()> {
     let path = Path::new(exe);
     let dir = path.parent().ok_or("Đường dẫn khởi chạy không hợp lệ")?;
-    match Command::new(path).current_dir(dir).spawn() {
+    match Command::new(path).args(args).current_dir(dir).spawn() {
         Ok(_) => return Ok(()),
         Err(e) if e.raw_os_error() == Some(740) => {}
         Err(e) => return Err(format!("Không thể chạy {exe}. {e}")),
     }
-    let wide = |p: &Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<_>>();
+    let wide_path = |p: &Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<_>>();
+    let wide_params = if args.is_empty() {
+        None
+    } else {
+        Some(args.join(" ").encode_utf16().chain([0]).collect::<Vec<_>>())
+    };
     let result = unsafe {
         ShellExecuteW(
             std::ptr::null_mut(),
             std::ptr::null(),
-            wide(path).as_ptr(),
-            std::ptr::null(),
-            wide(dir).as_ptr(),
+            wide_path(path).as_ptr(),
+            wide_params
+                .as_ref()
+                .map_or(std::ptr::null(), |v| v.as_ptr()),
+            wide_path(dir).as_ptr(),
             1,
         )
     };
@@ -132,7 +210,7 @@ pub async fn launch(settings: Settings) -> Result<()> {
         return Ok(());
     }
     if running(&settings.loader_exe).is_empty() {
-        start_program(&settings.loader_exe)?;
+        start_program(&settings.loader_exe, &[])?;
         let mut ready = false;
         for _ in 0..60 {
             if !running(&settings.loader_exe).is_empty() {
@@ -156,7 +234,8 @@ pub async fn launch(settings: Settings) -> Result<()> {
         );
     }
     if running(&settings.game_exe).is_empty() {
-        start_program(&settings.game_exe)?;
+        let args = game_launch_args(&settings);
+        start_program(&settings.game_exe, &args)?;
     }
     Ok(())
 }
@@ -237,6 +316,18 @@ fn button(button: i64, up: bool) -> (u32, u32) {
     }
 }
 
+fn panic_pressed() -> bool {
+    unsafe {
+        if GetAsyncKeyState(0x13) < 0 {
+            return true;
+        }
+        GetAsyncKeyState(0x11) < 0
+            && GetAsyncKeyState(0x12) < 0
+            && GetAsyncKeyState(0x10) < 0
+            && GetAsyncKeyState(0x7B) < 0
+    }
+}
+
 pub async fn play_macro(data: Value, game: String, cancel: &AtomicBool) -> Result<()> {
     let steps = data["steps"].as_array().ok_or("Macro chưa có thao tác")?;
     if steps.is_empty() {
@@ -251,13 +342,37 @@ pub async fn play_macro(data: Value, game: String, cancel: &AtomicBool) -> Resul
     } else {
         1
     };
+    let jmin = data["jitterMinMs"].as_u64().unwrap_or(0).min(5000);
+    let jmax = data["jitterMaxMs"]
+        .as_u64()
+        .unwrap_or(0)
+        .min(5000)
+        .max(jmin);
+    let mut rng_state = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or(0x9e3779b97f4a7c15)
+        | 1;
+    let mut next_jitter = || -> u64 {
+        if jmax == 0 {
+            return 0;
+        }
+        rng_state ^= rng_state << 13;
+        rng_state ^= rng_state >> 7;
+        rng_state ^= rng_state << 17;
+        jmin + (rng_state % (jmax - jmin + 1))
+    };
     let mut held = Vec::new();
     let mut buttons = Vec::new();
     'play: for _ in 0..repeats {
         for step in steps {
-            let mut wait = step["delayMs"].as_u64().unwrap_or(0).min(60000);
+            let mut wait = step["delayMs"]
+                .as_u64()
+                .unwrap_or(0)
+                .saturating_add(next_jitter())
+                .min(60000);
             while wait > 0 {
-                if cancel.load(Ordering::SeqCst) || unsafe { GetAsyncKeyState(0x13) } < 0 {
+                if cancel.load(Ordering::SeqCst) || panic_pressed() {
                     break 'play;
                 }
                 let duration = wait.min(20);
@@ -266,7 +381,7 @@ pub async fn play_macro(data: Value, game: String, cancel: &AtomicBool) -> Resul
             }
             if cancel.load(Ordering::SeqCst)
                 || (restrict && !foreground_game(&game))
-                || unsafe { GetAsyncKeyState(0x13) } < 0
+                || panic_pressed()
             {
                 break 'play;
             }

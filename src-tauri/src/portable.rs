@@ -187,6 +187,10 @@ pub fn relocate(db: &mut Database, root: &Path) -> Result<bool> {
     rebase(&mut db.settings.loader_exe);
     rebase(&mut db.settings.mods_path);
     rebase(&mut db.settings.hero_image);
+    rebase(&mut db.settings.background_image);
+    rebase(&mut db.settings.starluxe_dir);
+    rebase(&mut db.settings.pet_exe);
+    rebase(&mut db.settings.pet_model);
     for group in db
         .characters
         .values_mut()

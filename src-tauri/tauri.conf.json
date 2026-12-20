@@ -11,7 +11,7 @@
   },
   "app": {
     "windows": [{
-      "label": "main", "title": "HoYo Launcher Mods", "width": 924, "height": 595,
+      "label": "main", "title": "HoYo Launcher Mods", "width": 1016, "height": 655,
       "minWidth": 672, "minHeight": 462, "center": true, "decorations": false,
       "resizable": true, "backgroundColor": "#11141d"
     }],

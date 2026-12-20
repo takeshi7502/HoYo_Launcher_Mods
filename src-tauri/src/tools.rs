@@ -8,6 +8,9 @@ use walkdir::WalkDir;
 #[tauri::command]
 pub fn image_data(path: String) -> Result<String> {
     let p = Path::new(&path);
+    if !p.is_file() {
+        return Err("Không tìm thấy tệp ảnh".into());
+    }
     let ext = p
         .extension()
         .and_then(|v| v.to_str())
@@ -18,10 +21,11 @@ pub fn image_data(path: String) -> Result<String> {
         "png" => "image/png",
         "webp" => "image/webp",
         "gif" => "image/gif",
+        "bmp" => "image/bmp",
         _ => return Err("Định dạng ảnh không hỗ trợ".into()),
     };
-    if fs::metadata(p).map_err(store::err)?.len() > 12 * 1024 * 1024 {
-        return Err("Ảnh quá lớn".into());
+    if fs::metadata(p).map_err(store::err)?.len() > 25 * 1024 * 1024 {
+        return Err("Ảnh quá lớn (tối đa 25 MB)".into());
     }
     Ok(format!(
         "data:{mime};base64,{}",

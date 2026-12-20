@@ -11,7 +11,29 @@ use uuid::Uuid;
 pub type Result<T> = std::result::Result<T, String>;
 pub const CATEGORIES: [&str; 4] = ["characters", "weapons", "effects", "unsorted"];
 
-#[derive(Clone, Default, Serialize, Deserialize)]
+fn default_bg_opacity() -> f64 {
+    0.82
+}
+fn default_layout() -> String {
+    "list".into()
+}
+fn default_story_interval() -> u64 {
+    250
+}
+fn default_story_threshold() -> f64 {
+    0.86
+}
+fn default_true() -> bool {
+    true
+}
+fn default_pet_scale() -> f64 {
+    1.0
+}
+fn default_display_mode() -> String {
+    "default".into()
+}
+
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
     pub game_exe: String,
@@ -20,11 +42,67 @@ pub struct Settings {
     pub data_path: String,
     pub theme: String,
     pub launch_delay: u64,
+    pub game_resolution: String,
+    #[serde(default = "default_display_mode")]
+    pub game_display_mode: String,
     pub hero_image: String,
+    pub background_image: String,
+    #[serde(default = "default_bg_opacity")]
+    pub background_opacity: f64,
+    #[serde(default = "default_layout")]
+    pub library_layout: String,
+    pub sidebar_collapsed: bool,
+    pub face_fix: bool,
+    pub starluxe_dir: String,
+    pub starluxe_ini: String,
+    #[serde(default = "default_story_interval")]
+    pub story_interval: u64,
+    #[serde(default = "default_story_threshold")]
+    pub story_threshold: f64,
+    #[serde(default = "default_true")]
+    pub story_first: bool,
+    pub pet_exe: String,
+    pub pet_model: String,
+    #[serde(default = "default_pet_scale")]
+    pub pet_scale: f64,
+    pub pet_click_through: bool,
     pub minimize_to_tray: bool,
     pub close_to_tray: bool,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            game_exe: String::new(),
+            loader_exe: String::new(),
+            mods_path: String::new(),
+            data_path: String::new(),
+            theme: "dark".into(),
+            launch_delay: 1500,
+            game_resolution: String::new(),
+            game_display_mode: default_display_mode(),
+            hero_image: String::new(),
+            background_image: String::new(),
+            background_opacity: default_bg_opacity(),
+            library_layout: default_layout(),
+            sidebar_collapsed: false,
+            face_fix: false,
+            starluxe_dir: String::new(),
+            starluxe_ini: String::new(),
+            story_interval: default_story_interval(),
+            story_threshold: default_story_threshold(),
+            story_first: true,
+            pet_exe: String::new(),
+            pet_model: String::new(),
+            pet_scale: default_pet_scale(),
+            pet_click_through: false,
+            minimize_to_tray: false,
+            close_to_tray: false,
+            extra: Map::new(),
+        }
+    }
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -263,10 +341,36 @@ impl Store {
             "portableRoot": self.root(), "startupWarning": self.startup_warning,
             "gameReady": crate::detection::valid(Path::new(&settings.game_exe)),
             "loaderReady": crate::portable::loader_ready(settings),
-            "settings": {"gameExe": settings.game_exe, "loaderExe": settings.loader_exe,
-                "modsPath": settings.mods_path, "dataPath": settings.data_path, "theme":settings.theme,
-                "launchDelay": settings.launch_delay, "heroImage":settings.hero_image,
-                "minimizeToTray":settings.minimize_to_tray,"closeToTray":settings.close_to_tray},
+            "settings": {
+                "gameExe": settings.game_exe,
+                "loaderExe": settings.loader_exe,
+                "modsPath": settings.mods_path,
+                "dataPath": settings.data_path,
+                "theme": if settings.theme.is_empty() { "dark" } else { settings.theme.as_str() },
+                "launchDelay": if settings.launch_delay == 0 { 1500 } else { settings.launch_delay },
+                "gameResolution": settings.game_resolution,
+                "gameDisplayMode": match settings.game_display_mode.as_str() {
+                    "windowed" | "fullscreen" | "borderless" => settings.game_display_mode.as_str(),
+                    _ => "default",
+                },
+                "heroImage": settings.hero_image,
+                "backgroundImage": settings.background_image,
+                "backgroundOpacity": settings.background_opacity.clamp(0.2, 1.0),
+                "libraryLayout": if settings.library_layout == "grid" { "grid" } else { "list" },
+                "sidebarCollapsed": settings.sidebar_collapsed,
+                "faceFix": settings.face_fix,
+                "starluxeDir": settings.starluxe_dir,
+                "starluxeIni": settings.starluxe_ini,
+                "storyInterval": settings.story_interval.clamp(100, 2000),
+                "storyThreshold": settings.story_threshold.clamp(0.82, 0.95),
+                "storyFirst": settings.story_first,
+                "petExe": settings.pet_exe,
+                "petModel": settings.pet_model,
+                "petScale": settings.pet_scale.clamp(0.25, 2.0),
+                "petClickThrough": settings.pet_click_through,
+                "minimizeToTray": settings.minimize_to_tray,
+                "closeToTray": settings.close_to_tray
+            },
             "mods": self.db.mods(), "entities": {
                 "characters": self.db.characters.keys().collect::<Vec<_>>(),
                 "weapons":self.db.weapons.keys().collect::<Vec<_>>(),

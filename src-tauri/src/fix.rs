@@ -1791,6 +1791,7 @@ pub async fn update_orfix(mods_path: &Path) -> Result<(bool, String)> {
     Ok((updated, msg))
 }
 
+#[cfg(test)]
 pub fn scan(store: &Store, category: Option<&str>) -> Vec<Issue> {
     scan_with_options(store, category, FixOptions::default())
 }
@@ -1909,6 +1910,7 @@ pub fn scan_with_options(store: &Store, category: Option<&str>, options: FixOpti
     result
 }
 
+#[cfg(test)]
 pub fn apply(store: &mut Store, selected: Vec<String>) -> Result<usize> {
     apply_with_options(store, selected, FixOptions::default())
 }

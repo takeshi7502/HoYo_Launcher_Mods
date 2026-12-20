@@ -22,7 +22,23 @@ export interface Settings {
     dataPath: string;
     theme: string;
     launchDelay: number;
+    gameResolution: string;
+    gameDisplayMode: "default" | "windowed" | "fullscreen" | "borderless";
     heroImage: string;
+    backgroundImage: string;
+    backgroundOpacity: number;
+    libraryLayout: "list" | "grid";
+    sidebarCollapsed: boolean;
+    faceFix: boolean;
+    starluxeDir: string;
+    starluxeIni: string;
+    storyInterval: number;
+    storyThreshold: number;
+    storyFirst: boolean;
+    petExe: string;
+    petModel: string;
+    petScale: number;
+    petClickThrough: boolean;
     minimizeToTray: boolean;
     closeToTray: boolean;
 }
@@ -100,11 +116,19 @@ export interface Snapshot {
     macros: Macro[];
     macroPros: Macro[];
     enabledPlugins: string[];
-    accounts: { name: string; id: number }[];
+    accounts: {
+        name: string;
+        id: number;
+        lastResult?: string;
+        lastSuccess?: boolean;
+        resin?: number;
+        maxResin?: number;
+    }[];
 }
 export interface Status {
     running: boolean;
     loaderRunning: boolean;
+    legacyLauncherRunning?: boolean;
     launching: boolean;
     macroRunning: boolean;
     storyRunning: boolean;
@@ -132,6 +156,15 @@ export interface OrFixUpdateResult {
     message: string;
     status: OrFixStatus;
 }
+export interface GiFixIssue {
+    path: string;
+    modName: string;
+    versions: string[];
+    message: string;
+    replacements: number;
+    blendFiles: number;
+    fixable: boolean;
+}
 export const categories: Record<Category, string> = {
     characters: "Nhân vật",
     weapons: "Vũ khí",
@@ -145,7 +178,23 @@ export const blankSettings: Settings = {
     dataPath: "",
     theme: "dark",
     launchDelay: 1500,
+    gameResolution: "",
+    gameDisplayMode: "default",
     heroImage: "",
+    backgroundImage: "",
+    backgroundOpacity: 0.82,
+    libraryLayout: "list",
+    sidebarCollapsed: false,
+    faceFix: false,
+    starluxeDir: "",
+    starluxeIni: "",
+    storyInterval: 250,
+    storyThreshold: 0.86,
+    storyFirst: true,
+    petExe: "",
+    petModel: "",
+    petScale: 1,
+    petClickThrough: false,
     minimizeToTray: false,
     closeToTray: false,
 };

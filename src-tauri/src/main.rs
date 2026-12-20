@@ -3,6 +3,7 @@
 mod detection;
 mod fix;
 mod game;
+mod gi_fix;
 mod mods;
 mod portable;
 mod store;
@@ -21,7 +22,11 @@ use std::{
     time::Duration,
 };
 use store::{Result, Settings, Store};
-use tauri::{Manager, State};
+use tauri::{
+    menu::{Menu, MenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    Manager, State, WindowEvent,
+};
 
 fn exe_dir() -> Result<PathBuf> {
     std::env::current_exe()
@@ -80,7 +85,7 @@ fn open_database(state: State<AppState>, path: String) -> Result<Value> {
 }
 
 #[tauri::command]
-fn save_settings(state: State<AppState>, settings: Settings) -> Result<Value> {
+fn save_settings(state: State<AppState>, mut settings: Settings) -> Result<Value> {
     let mut store = state.lock()?;
     if !settings.game_exe.is_empty() && !detection::valid(Path::new(&settings.game_exe)) {
         return Err("Chọn GenshinImpact.exe trong thư mục có GenshinImpact_Data".into());
@@ -98,6 +103,22 @@ fn save_settings(state: State<AppState>, settings: Settings) -> Result<Value> {
         {
             return Err(format!("Đường dẫn {label} không hợp lệ"));
         }
+    }
+    settings.launch_delay = settings.launch_delay.clamp(1000, 5000);
+    settings.background_opacity = settings.background_opacity.clamp(0.2, 1.0);
+    if !settings.game_resolution.trim().is_empty()
+        && game::parse_resolution(&settings.game_resolution).is_none()
+    {
+        return Err("Kích thước màn hình game không hợp lệ (ví dụ: 1920x1080)".into());
+    }
+    if !matches!(
+        settings.game_display_mode.as_str(),
+        "default" | "windowed" | "fullscreen" | "borderless"
+    ) {
+        settings.game_display_mode = "default".into();
+    }
+    if settings.library_layout != "grid" {
+        settings.library_layout = "list".into();
     }
     if store.file.is_none() {
         portable::sync_target(store.root(), &settings)?;
@@ -121,6 +142,89 @@ fn save_settings(state: State<AppState>, settings: Settings) -> Result<Value> {
         }
     }
     mods::reconcile(&mut store.db);
+    Ok(store.snapshot())
+}
+
+#[tauri::command]
+fn save_ui_prefs(state: State<AppState>, prefs: Value) -> Result<Value> {
+    let mut store = state.lock()?;
+    if store.file.is_none() {
+        return Ok(store.snapshot());
+    }
+    let old = store.db.settings.clone();
+    let s = &mut store.db.settings;
+    if let Some(v) = prefs["theme"].as_str() {
+        s.theme = if v == "light" { "light" } else { "dark" }.into();
+    }
+    if let Some(v) = prefs["gameResolution"].as_str() {
+        if v.trim().is_empty() {
+            s.game_resolution.clear();
+        } else if let Some((w, h)) = game::parse_resolution(v) {
+            s.game_resolution = format!("{w}x{h}");
+        }
+    }
+    if let Some(v) = prefs["gameDisplayMode"].as_str() {
+        s.game_display_mode = match v {
+            "windowed" | "fullscreen" | "borderless" => v,
+            _ => "default",
+        }
+        .into();
+    }
+    if let Some(v) = prefs["heroImage"].as_str() {
+        s.hero_image = v.to_owned();
+    }
+    if let Some(v) = prefs["backgroundImage"].as_str() {
+        s.background_image = v.to_owned();
+    }
+    if let Some(v) = prefs["backgroundOpacity"].as_f64() {
+        s.background_opacity = v.clamp(0.2, 1.0);
+    }
+    if let Some(v) = prefs["libraryLayout"].as_str() {
+        s.library_layout = if v == "grid" { "grid" } else { "list" }.into();
+    }
+    if let Some(v) = prefs["sidebarCollapsed"].as_bool() {
+        s.sidebar_collapsed = v;
+    }
+    if let Some(v) = prefs["faceFix"].as_bool() {
+        s.face_fix = v;
+    }
+    if let Some(v) = prefs["starluxeDir"].as_str() {
+        s.starluxe_dir = v.to_owned();
+    }
+    if let Some(v) = prefs["starluxeIni"].as_str() {
+        s.starluxe_ini = v.to_owned();
+    }
+    if let Some(v) = prefs["storyInterval"].as_u64() {
+        s.story_interval = v.clamp(100, 2000);
+    }
+    if let Some(v) = prefs["storyThreshold"].as_f64() {
+        s.story_threshold = v.clamp(0.82, 0.95);
+    }
+    if let Some(v) = prefs["storyFirst"].as_bool() {
+        s.story_first = v;
+    }
+    if let Some(v) = prefs["petExe"].as_str() {
+        s.pet_exe = v.to_owned();
+    }
+    if let Some(v) = prefs["petModel"].as_str() {
+        s.pet_model = v.to_owned();
+    }
+    if let Some(v) = prefs["petScale"].as_f64() {
+        s.pet_scale = v.clamp(0.25, 2.0);
+    }
+    if let Some(v) = prefs["petClickThrough"].as_bool() {
+        s.pet_click_through = v;
+    }
+    if let Some(v) = prefs["minimizeToTray"].as_bool() {
+        s.minimize_to_tray = v;
+    }
+    if let Some(v) = prefs["closeToTray"].as_bool() {
+        s.close_to_tray = v;
+    }
+    if let Err(e) = store.save() {
+        store.db.settings = old;
+        return Err(e);
+    }
     Ok(store.snapshot())
 }
 
@@ -190,6 +294,40 @@ fn trash_mod(state: State<AppState>, id: String) -> Result<Value> {
 fn restore_mod(state: State<AppState>, id: String) -> Result<Value> {
     let mut s = state.lock()?;
     mods::restore(&mut s, &id)?;
+    Ok(s.snapshot())
+}
+
+#[tauri::command]
+fn delete_trash(state: State<AppState>, id: String) -> Result<Value> {
+    let mut s = state.lock()?;
+    mods::delete_trash(&mut s, &id)?;
+    Ok(s.snapshot())
+}
+
+#[tauri::command]
+fn empty_trash(state: State<AppState>) -> Result<Value> {
+    let mut s = state.lock()?;
+    let count = mods::empty_trash(&mut s)?;
+    Ok(json!({"snapshot": s.snapshot(), "count": count}))
+}
+
+#[tauri::command]
+fn sync_library(state: State<AppState>) -> Result<Value> {
+    let mut s = state.lock()?;
+    let added = mods::sync_library(&mut s)?;
+    Ok(json!({"snapshot": s.snapshot(), "added": added}))
+}
+
+#[tauri::command]
+fn update_mod(
+    state: State<AppState>,
+    id: String,
+    name: String,
+    category: String,
+    entity: String,
+) -> Result<Value> {
+    let mut s = state.lock()?;
+    mods::update_mod(&mut s, &id, &name, &category, &entity)?;
     Ok(s.snapshot())
 }
 
@@ -267,6 +405,22 @@ async fn update_orfix(state: State<'_, AppState>) -> Result<fix::OrFixUpdateResu
 }
 
 #[tauri::command]
+async fn scan_gi72(
+    state: State<'_, AppState>,
+    category: Option<String>,
+) -> Result<Vec<gi_fix::GiFixIssue>> {
+    let s = state.lock()?;
+    Ok(gi_fix::scan(&s, category.as_deref()))
+}
+
+#[tauri::command]
+async fn apply_gi72(state: State<'_, AppState>, paths: Vec<String>) -> Result<Value> {
+    let mut s = state.lock()?;
+    let count = gi_fix::apply(&mut s, paths)?;
+    Ok(json!({"snapshot": s.snapshot(), "count": count}))
+}
+
+#[tauri::command]
 fn undo_fix(state: State<AppState>, id: String) -> Result<Value> {
     let mut s = state.lock()?;
     fix::undo(&mut s, &id)?;
@@ -280,7 +434,7 @@ fn game_status(state: State<AppState>) -> Result<Value> {
         .try_lock()
         .map_err(|_| "Đang xử lý kho dữ liệu".to_owned())?;
     Ok(
-        json!({"running":!game::running(&s.db.settings.game_exe).is_empty(),"loaderRunning":!game::running(&s.db.settings.loader_exe).is_empty(),"launching":state.launching.load(Ordering::SeqCst),"macroRunning":state.macro_running.load(Ordering::SeqCst),"storyRunning":state.story_running.load(Ordering::SeqCst),"storyClicks":state.story_clicks.load(Ordering::Relaxed),"memory":game::memory()}),
+        json!({"running":!game::running(&s.db.settings.game_exe).is_empty(),"loaderRunning":!game::running(&s.db.settings.loader_exe).is_empty(),"legacyLauncherRunning":game::legacy_launcher_running(),"launching":state.launching.load(Ordering::SeqCst),"macroRunning":state.macro_running.load(Ordering::SeqCst),"storyRunning":state.story_running.load(Ordering::SeqCst),"storyClicks":state.story_clicks.load(Ordering::Relaxed),"memory":game::memory()}),
     )
 }
 
@@ -470,6 +624,66 @@ async fn hoyolab_checkin(state: State<'_, AppState>, id: usize) -> Result<Value>
 }
 
 #[tauri::command]
+fn hoyolab_remove(state: State<AppState>, id: usize) -> Result<Value> {
+    let mut s = state.lock()?;
+    let old = s.db.clone();
+    if let Some(list) =
+        s.db.settings
+            .extra
+            .get_mut("hoYoLabCheckIn")
+            .and_then(|v| v["accounts"].as_array_mut())
+    {
+        if id >= list.len() {
+            return Err("Không tìm thấy tài khoản".into());
+        }
+        list.remove(id);
+    } else {
+        return Err("Không tìm thấy tài khoản".into());
+    }
+    if let Err(e) = s.save() {
+        s.db = old;
+        return Err(e);
+    }
+    Ok(s.snapshot())
+}
+
+#[tauri::command]
+async fn hoyolab_checkin_all(state: State<'_, AppState>) -> Result<Value> {
+    let count = {
+        let s = state.lock()?;
+        s.db.settings
+            .extra
+            .get("hoYoLabCheckIn")
+            .and_then(|v| v["accounts"].as_array())
+            .map_or(0, Vec::len)
+    };
+    if count == 0 {
+        return Err("Chưa có tài khoản HoYoLAB nào".into());
+    }
+    let mut ok_count = 0usize;
+    let mut messages = Vec::new();
+    for idx in 0..count {
+        match hoyolab_checkin(state.clone(), idx).await {
+            Ok(v) => {
+                if v["success"].as_bool().unwrap_or(false) {
+                    ok_count += 1;
+                }
+                if let Some(m) = v["message"].as_str() {
+                    messages.push(format!("#{}: {m}", idx + 1));
+                }
+            }
+            Err(e) => messages.push(format!("#{}: {e}", idx + 1)),
+        }
+    }
+    let snapshot = state.lock()?.snapshot();
+    Ok(json!({
+        "snapshot": snapshot,
+        "success": ok_count == count,
+        "message": format!("Điểm danh {ok_count}/{count} tài khoản ({})", messages.join(" · "))
+    }))
+}
+
+#[tauri::command]
 async fn story_start(
     state: State<'_, AppState>,
     interval: u64,
@@ -525,7 +739,61 @@ fn main() {
             if let Some(window) = app.get_webview_window("main") {
                 window.set_zoom(1.0)?;
             }
+            let show = MenuItem::with_id(app, "show", "Mở HoYo Launcher", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Thoát", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&show, &quit])?;
+            let mut tray = TrayIconBuilder::new()
+                .menu(&menu)
+                .tooltip("HoYo Launcher Mods")
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "show" => {
+                        if let Some(w) = app.get_webview_window("main") {
+                            let _ = w.unminimize();
+                            let _ = w.show();
+                            let _ = w.set_focus();
+                        }
+                    }
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        if let Some(w) = tray.app_handle().get_webview_window("main") {
+                            let _ = w.unminimize();
+                            let _ = w.show();
+                            let _ = w.set_focus();
+                        }
+                    }
+                });
+            if let Some(icon) = app.default_window_icon() {
+                tray = tray.icon(icon.clone());
+            }
+            let _ = tray.build(app)?;
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            let state = window.state::<AppState>();
+            match event {
+                WindowEvent::CloseRequested { api, .. } => {
+                    if state.lock().is_ok_and(|s| s.db.settings.close_to_tray) {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
+                }
+                WindowEvent::Resized(_) => {
+                    if window.is_minimized().unwrap_or(false)
+                        && state.lock().is_ok_and(|s| s.db.settings.minimize_to_tray)
+                    {
+                        let _ = window.hide();
+                    }
+                }
+                _ => {}
+            }
         })
         .invoke_handler(tauri::generate_handler![
             snapshot,
@@ -533,17 +801,24 @@ fn main() {
             bundled_loader,
             open_database,
             save_settings,
+            save_ui_prefs,
             add_entity,
             import_mods,
+            sync_library,
+            update_mod,
             toggle_mod,
             pin_mod,
             trash_mod,
             restore_mod,
+            delete_trash,
+            empty_trash,
             save_collection,
             apply_collection,
             remove_collection,
             scan_mods,
             fix_mods,
+            scan_gi72,
+            apply_gi72,
             orfix_status,
             update_orfix,
             undo_fix,
@@ -555,7 +830,9 @@ fn main() {
             play_macro,
             cancel_macro,
             hoyolab_add,
+            hoyolab_remove,
             hoyolab_checkin,
+            hoyolab_checkin_all,
             story_start,
             story_stop,
             tools::image_data,

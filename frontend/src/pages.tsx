@@ -18,6 +18,7 @@ import {
     Layers,
     List,
     Package,
+    Pencil,
     Pin,
     Play,
     Plus,
@@ -45,6 +46,7 @@ import {
     type Issue,
     type OrFixStatus,
     type OrFixUpdateResult,
+    type GiFixIssue,
 } from "./types";
 import {
     Button,
@@ -98,6 +100,19 @@ export function Dashboard({ ctx }: { ctx: AppContext }) {
                     </Button>
                 }
             />
+            {status.legacyLauncherRunning && (
+                <div className="settings-callout" style={{ marginBottom: 0 }}>
+                    <span className="shortcut-icon" style={{ color: "var(--amber)" }}>
+                        <CircleAlert size={20} />
+                    </span>
+                    <div>
+                        <strong>Phát hiện launcher cũ (HoYoLauncher.exe) đang chạy ngầm</strong>
+                        <p>
+                            Bản C# cũ ở khay hệ thống có thể tự ép cửa sổ game kéo giãn toàn màn hình không viền làm méo tỷ lệ. Hãy thoát hẳn HoYoLauncher.exe cũ ở khay hệ thống trước khi vào game.
+                        </p>
+                    </div>
+                </div>
+            )}
             <section className="hero">
                 <LocalImage
                     path={data.settings.heroImage}
@@ -353,8 +368,13 @@ export function LibraryPage({ ctx, page }: { ctx: AppContext; page: Page }) {
     const [filter, setFilter] = useState("all");
     const [sort, setSort] = useState("name");
     const [entity, setEntity] = useState("");
-    const [layout, setLayout] = useState<"grid" | "list">("grid");
+    const layout = data.settings.libraryLayout === "grid" ? "grid" : "list";
     const [add, setAdd] = useState(false);
+    const [importQueue, setImportQueue] = useState<string[]>([]);
+    const [editing, setEditing] = useState<ModItem | null>(null);
+    const [editName, setEditName] = useState("");
+    const [editCat, setEditCat] = useState<Category>("unsorted");
+    const [editEntity, setEditEntity] = useState("");
     const [newGroup, setNewGroup] = useState(false);
     const [groupName, setGroupName] = useState("");
     const [remove, setRemove] = useState<ModItem | null>(null);
@@ -362,6 +382,19 @@ export function LibraryPage({ ctx, page }: { ctx: AppContext; page: Page }) {
         setCategory(page === "library" ? "all" : (page as Category));
         setEntity("");
     }, [page]);
+    useEffect(() => {
+        if (ctx.droppedPaths.length > 0) {
+            if (!data.configured) {
+                ctx.notify("Hãy thiết lập kho dữ liệu trước khi kéo-thả mod", true);
+                ctx.clearDroppedPaths();
+                go("settings");
+                return;
+            }
+            setImportQueue((old) => [...new Set([...old, ...ctx.droppedPaths])]);
+            ctx.clearDroppedPaths();
+            setAdd(true);
+        }
+    }, [ctx.droppedPaths, data.configured]);
     const filtered = useMemo(
         () =>
             data.mods
@@ -394,6 +427,26 @@ export function LibraryPage({ ctx, page }: { ctx: AppContext; page: Page }) {
                 actions={
                     <>
                         <Button
+                            icon={RefreshCw}
+                            disabled={!data.configured || busy}
+                            onClick={async () => {
+                                const res = await ctx.run<{
+                                    snapshot: Snapshot;
+                                    added: number;
+                                }>("sync_library");
+                                if (res) {
+                                    ctx.setData(res.snapshot);
+                                    ctx.notify(
+                                        res.added > 0
+                                            ? `Đã đồng bộ thêm ${res.added} mod từ thư mục Data Mods`
+                                            : "Kho mod đã đồng bộ",
+                                    );
+                                }
+                            }}
+                        >
+                            Đồng bộ kho
+                        </Button>
+                        <Button
                             icon={FolderOpen}
                             disabled={!data.configured}
                             onClick={() =>
@@ -407,9 +460,14 @@ export function LibraryPage({ ctx, page }: { ctx: AppContext; page: Page }) {
                         <Button
                             variant="primary"
                             icon={Plus}
-                            onClick={() =>
-                                data.configured ? setAdd(true) : go("settings")
-                            }
+                            onClick={() => {
+                                if (!data.configured) {
+                                    go("settings");
+                                    return;
+                                }
+                                setImportQueue([]);
+                                setAdd(true);
+                            }}
                         >
                             Thêm mod
                         </Button>
@@ -487,16 +545,16 @@ export function LibraryPage({ ctx, page }: { ctx: AppContext; page: Page }) {
                 <span className="toolbar-spacer" />
                 <div className="segmented">
                     <IconButton
-                        icon={Grid2X2}
-                        title="Dạng lưới"
-                        active={layout === "grid"}
-                        onClick={() => setLayout("grid")}
-                    />
-                    <IconButton
                         icon={List}
                         title="Dạng danh sách"
                         active={layout === "list"}
-                        onClick={() => setLayout("list")}
+                        onClick={() => void ctx.savePrefs({ libraryLayout: "list" })}
+                    />
+                    <IconButton
+                        icon={Grid2X2}
+                        title="Dạng lưới"
+                        active={layout === "grid"}
+                        onClick={() => void ctx.savePrefs({ libraryLayout: "grid" })}
                     />
                 </div>
             </div>
@@ -591,6 +649,16 @@ export function LibraryPage({ ctx, page }: { ctx: AppContext; page: Page }) {
                                         }
                                     />
                                     <IconButton
+                                        title="Đổi tên / chuyển danh mục"
+                                        icon={Pencil}
+                                        onClick={() => {
+                                            setEditing(item);
+                                            setEditName(item.name);
+                                            setEditCat(item.category);
+                                            setEditEntity(item.entity);
+                                        }}
+                                    />
+                                    <IconButton
                                         title="Mở thư mục"
                                         icon={FolderOpen}
                                         onClick={() =>
@@ -648,10 +716,93 @@ export function LibraryPage({ ctx, page }: { ctx: AppContext; page: Page }) {
             {add && (
                 <ImportDialog
                     ctx={ctx}
-                    initial={category === "all" ? "unsorted" : category}
+                    initial={
+                        importQueue.length > 0
+                            ? "auto"
+                            : category === "all"
+                              ? "auto"
+                              : category
+                    }
                     entity={entity}
-                    onClose={() => setAdd(false)}
+                    initialSources={importQueue}
+                    onClose={() => {
+                        setAdd(false);
+                        setImportQueue([]);
+                    }}
                 />
+            )}
+            {editing && (
+                <Modal
+                    title="Chỉnh sửa mod"
+                    onClose={() => setEditing(null)}
+                >
+                    <Field label="Tên mod">
+                        <input
+                            value={editName}
+                            onChange={(e) => setEditName(e.target.value)}
+                            autoFocus
+                        />
+                    </Field>
+                    <div className="form-grid">
+                        <Field label="Danh mục">
+                            <select
+                                value={editCat}
+                                onChange={(e) => {
+                                    setEditCat(e.target.value as Category);
+                                    if (e.target.value === "unsorted")
+                                        setEditEntity("");
+                                }}
+                            >
+                                {Object.entries(categories).map(([id, label]) => (
+                                    <option key={id} value={id}>
+                                        {label}
+                                    </option>
+                                ))}
+                            </select>
+                        </Field>
+                        {editCat !== "unsorted" && (
+                            <Field label="Nhóm / nhân vật">
+                                <input
+                                    list="edit-entities"
+                                    value={editEntity}
+                                    onChange={(e) => setEditEntity(e.target.value)}
+                                    placeholder="Chọn hoặc nhập tên"
+                                />
+                                <datalist id="edit-entities">
+                                    {data.entities[editCat].map((v) => (
+                                        <option key={v} value={v} />
+                                    ))}
+                                </datalist>
+                            </Field>
+                        )}
+                    </div>
+                    <div className="modal-actions">
+                        <Button onClick={() => setEditing(null)}>Hủy</Button>
+                        <Button
+                            variant="primary"
+                            disabled={
+                                !editName.trim() ||
+                                (editCat !== "unsorted" && !editEntity.trim()) ||
+                                busy
+                            }
+                            onClick={async () => {
+                                await ctx.mutate(
+                                    "update_mod",
+                                    {
+                                        id: editing.id,
+                                        name: editName,
+                                        category: editCat,
+                                        entity: editEntity,
+                                    },
+                                    "Đã cập nhật mod",
+                                );
+                                setEditing(null);
+                            }}
+                        >
+                            Lưu thay đổi
+                        </Button>
+                    </div>
+                </Modal>
             )}
             {newGroup && (
                 <Modal title="Tạo nhóm mod" onClose={() => setNewGroup(false)}>
@@ -717,16 +868,23 @@ function ImportDialog({
     ctx,
     initial,
     entity: initialEntity,
+    initialSources = [],
     onClose,
 }: {
     ctx: AppContext;
-    initial: Category;
+    initial: Category | "auto";
     entity: string;
+    initialSources?: string[];
     onClose: () => void;
 }) {
-    const [category, setCategory] = useState<Category>(initial);
+    const [category, setCategory] = useState<Category | "auto">(initial);
     const [entity, setEntity] = useState(initialEntity);
-    const [sources, setSources] = useState<string[]>([]);
+    const [sources, setSources] = useState<string[]>(initialSources);
+    useEffect(() => {
+        if (initialSources.length > 0) {
+            setSources((old) => [...new Set([...old, ...initialSources])]);
+        }
+    }, [initialSources]);
     async function pick(directory: boolean) {
         try {
             const result = await choose(
@@ -765,10 +923,11 @@ function ImportDialog({
                     <select
                         value={category}
                         onChange={(e) => {
-                            setCategory(e.target.value as Category);
+                            setCategory(e.target.value as Category | "auto");
                             setEntity("");
                         }}
                     >
+                        <option value="auto">Tự nhận diện nhân vật</option>
                         {Object.entries(categories).map(([id, label]) => (
                             <option value={id} key={id}>
                                 {label}
@@ -776,7 +935,7 @@ function ImportDialog({
                         ))}
                     </select>
                 </Field>
-                {category !== "unsorted" && (
+                {category !== "unsorted" && category !== "auto" && (
                     <Field label="Nhóm / nhân vật">
                         <input
                             list="existing-entities"
@@ -793,15 +952,15 @@ function ImportDialog({
                 )}
             </div>
             <div className="drop-area">
-                <Archive size={32} />
-                <strong>Chọn nguồn mod</strong>
-                <p>Thư mục hoặc file ZIP</p>
+                <Archive size={28} />
+                <strong>Kéo thả hoặc chọn nhiều nguồn mod</strong>
+                <p>Hỗ trợ thả cùng lúc nhiều thư mục hoặc file ZIP vào cửa sổ</p>
                 <div className="inline-actions">
                     <Button icon={FolderOpen} onClick={() => void pick(true)}>
-                        Thư mục
+                        Chọn thư mục
                     </Button>
                     <Button icon={Plus} onClick={() => void pick(false)}>
-                        File ZIP
+                        Chọn nhiều ZIP
                     </Button>
                 </div>
             </div>
@@ -824,7 +983,9 @@ function ImportDialog({
                     icon={Download}
                     disabled={
                         !sources.length ||
-                        (category !== "unsorted" && !entity.trim()) ||
+                        (category !== "unsorted" &&
+                            category !== "auto" &&
+                            !entity.trim()) ||
                         ctx.busy
                     }
                     onClick={() => void submit()}
@@ -1022,7 +1183,36 @@ export function TrashPage({ ctx }: { ctx: AppContext }) {
         <div className="page">
             <PageHeader
                 title="Thùng rác"
-                description="Khôi phục các mod đã được chuyển khỏi thư viện."
+                description="Khôi phục hoặc xóa vĩnh viễn các mod đã chuyển khỏi thư viện."
+                actions={
+                    ctx.data.trash.length > 0 && (
+                        <Button
+                            variant="danger"
+                            icon={Trash2}
+                            disabled={ctx.busy}
+                            onClick={async () => {
+                                if (
+                                    !window.confirm(
+                                        `Xóa vĩnh viễn toàn bộ ${ctx.data.trash.length} mod trong thùng rác?`,
+                                    )
+                                )
+                                    return;
+                                const res = await ctx.run<{
+                                    snapshot: Snapshot;
+                                    count: number;
+                                }>("empty_trash");
+                                if (res) {
+                                    ctx.setData(res.snapshot);
+                                    ctx.notify(
+                                        `Đã xóa vĩnh viễn ${res.count} mục`,
+                                    );
+                                }
+                            }}
+                        >
+                            Dọn thùng rác
+                        </Button>
+                    )
+                }
             />
             <Section title={`${ctx.data.trash.length} mục`}>
                 {ctx.data.trash.length ? (
@@ -1049,19 +1239,37 @@ export function TrashPage({ ctx }: { ctx: AppContext }) {
                                         </td>
                                         <td>{formatDate(t.deletedAt)}</td>
                                         <td>
-                                            <Button
-                                                icon={RotateCcw}
-                                                disabled={ctx.busy}
-                                                onClick={() =>
-                                                    void ctx.mutate(
-                                                        "restore_mod",
-                                                        { id: t.id },
-                                                        "Đã khôi phục mod",
-                                                    )
-                                                }
-                                            >
-                                                Khôi phục
-                                            </Button>
+                                            <div className="inline-actions">
+                                                <Button
+                                                    icon={RotateCcw}
+                                                    disabled={ctx.busy}
+                                                    onClick={() =>
+                                                        void ctx.mutate(
+                                                            "restore_mod",
+                                                            { id: t.id },
+                                                            "Đã khôi phục mod",
+                                                        )
+                                                    }
+                                                >
+                                                    Khôi phục
+                                                </Button>
+                                                <IconButton
+                                                    icon={Trash2}
+                                                    title="Xóa vĩnh viễn"
+                                                    onClick={() => {
+                                                        if (
+                                                            window.confirm(
+                                                                `Xóa vĩnh viễn ${t.modName}?`,
+                                                            )
+                                                        )
+                                                            void ctx.mutate(
+                                                                "delete_trash",
+                                                                { id: t.id },
+                                                                "Đã xóa vĩnh viễn",
+                                                            );
+                                                    }}
+                                                />
+                                            </div>
                                         </td>
                                     </tr>
                                 ))}
@@ -1081,10 +1289,13 @@ export function TrashPage({ ctx }: { ctx: AppContext }) {
 }
 
 export function FixPage({ ctx }: { ctx: AppContext }) {
+    const [tab, setTab] = useState<"orfix" | "gi72" | "history">("orfix");
     const [scope, setScope] = useState("all");
-    const [faceFix, setFaceFix] = useState(false);
+    const faceFix = !!ctx.data.settings.faceFix;
     const [issues, setIssues] = useState<Issue[] | null>(null);
     const [selected, setSelected] = useState<string[]>([]);
+    const [giIssues, setGiIssues] = useState<GiFixIssue[] | null>(null);
+    const [giSelected, setGiSelected] = useState<string[]>([]);
     const [orfix, setOrfix] = useState<OrFixStatus | null>(null);
     const fixableCount = new Set(issues?.filter((i) => i.fixable).map((i) => i.path)).size;
     const manualCount = issues?.filter((i) => !i.fixable).length || 0;
@@ -1124,6 +1335,27 @@ export function FixPage({ ctx }: { ctx: AppContext }) {
             await scan(faceFix);
         }
     }
+    async function scanGi72() {
+        const r = await ctx.run<GiFixIssue[]>("scan_gi72", {
+            category: scope === "all" ? null : scope,
+        });
+        if (r) {
+            setGiIssues(r);
+            setGiSelected(r.filter((i) => i.fixable).map((i) => i.path));
+            ctx.notify(`Quét Hash 3.6–7.2 xong: phát hiện ${r.length} tệp cần cập nhật`);
+        }
+    }
+    async function applyGi72() {
+        const result = await ctx.run<{ snapshot: Snapshot; count: number }>(
+            "apply_gi72",
+            { paths: giSelected },
+        );
+        if (result) {
+            ctx.setData(result.snapshot);
+            ctx.notify(`Đã cập nhật Hash 7.2 cho ${result.count} tệp INI`);
+            await scanGi72();
+        }
+    }
     async function updateOrfix() {
         const res = await ctx.run<OrFixUpdateResult>("update_orfix");
         if (res) {
@@ -1135,7 +1367,7 @@ export function FixPage({ ctx }: { ctx: AppContext }) {
         <div className="page">
             <PageHeader
                 title="Fix Mods"
-                description="Sửa lỗi nhân vật ám xanh/vàng (ORFix / NNFix, mod gộp, lệch slot ps-t), TexFx, Face Fix và cập nhật ORFix.ini."
+                description="Sửa lỗi nhân vật ám xanh/vàng (ORFix / NNFix), cập nhật Hash & Blend 3.6–7.2 (Tool 16433) và quản lý ORFix.ini."
                 actions={
                     <div className="inline-actions">
                         <Button
@@ -1148,10 +1380,12 @@ export function FixPage({ ctx }: { ctx: AppContext }) {
                         <Button
                             variant="primary"
                             icon={Search}
-                            onClick={() => void scan()}
+                            onClick={() =>
+                                tab === "gi72" ? void scanGi72() : void scan()
+                            }
                             disabled={ctx.busy || !ctx.data.configured}
                         >
-                            Quét mod
+                            {tab === "gi72" ? "Quét Hash 7.2" : "Quét mod"}
                         </Button>
                     </div>
                 }
@@ -1162,7 +1396,6 @@ export function FixPage({ ctx }: { ctx: AppContext }) {
                     style={{
                         flexWrap: "wrap",
                         gap: 8,
-                        marginBottom: 12,
                         alignItems: "center",
                     }}
                 >
@@ -1182,249 +1415,396 @@ export function FixPage({ ctx }: { ctx: AppContext }) {
                             Trùng {orfix.duplicates.length} file ORFix trong thư mục con
                         </Tag>
                     )}
-                    {!orfix.orfixExists && orfix.modsPathReady && (
-                        <span className="muted">
-                            Thiếu ORFix.ini sẽ khiến nhân vật vẫn bị ám xanh dù INI đã sửa — bấm «Cập nhật ORFix.ini» để tải.
-                        </span>
-                    )}
                 </div>
             )}
-            <div className="metric-grid">
-                <Metric
-                    icon={Package}
-                    label="Mod trong kho"
-                    value={ctx.data.mods.length}
-                    onClick={() => ctx.go("library")}
-                    tone="blue"
-                />
-                <Metric
-                    icon={CircleAlert}
-                    label="Vấn đề phát hiện"
-                    value={issues?.length || 0}
-                    onClick={() => {}}
-                    tone="violet"
-                />
-                <Metric
-                    icon={Wrench}
-                    label="Tệp có thể sửa"
-                    value={fixableCount}
-                    onClick={() => {}}
-                    tone="green"
-                />
+            <div className="tab-strip">
+                <button
+                    className={tab === "orfix" ? "selected" : ""}
+                    onClick={() => setTab("orfix")}
+                >
+                    ORFix / NNFix <span>{issues?.length ?? 0}</span>
+                </button>
+                <button
+                    className={tab === "gi72" ? "selected" : ""}
+                    onClick={() => setTab("gi72")}
+                >
+                    Fix Hash 7.2 (3.6–7.2) <span>{giIssues?.length ?? 0}</span>
+                </button>
+                <button
+                    className={tab === "history" ? "selected" : ""}
+                    onClick={() => setTab("history")}
+                >
+                    Lịch sử & Hoàn tác <span>{ctx.data.history.length}</span>
+                </button>
             </div>
-            <Section
-                title="Kết quả chẩn đoán"
-                actions={
-                    <div className="inline-actions" style={{ flexWrap: "wrap" }}>
-                        <label
-                            className="inline-actions"
-                            style={{ gap: 6, cursor: "pointer", fontSize: 13 }}
-                            title="Bật nếu nhân vật bị mất makeup hoặc xuất hiện vòng trắng trên mặt sau khi dùng ORFix"
-                        >
-                            <input
-                                type="checkbox"
-                                checked={faceFix}
-                                disabled={ctx.busy}
-                                onChange={(e) => {
-                                    const next = e.target.checked;
-                                    setFaceFix(next);
-                                    if (issues !== null) void scan(next);
-                                }}
-                            />
-                            <span>Face Fix</span>
-                        </label>
-                        <select
-                            aria-label="Phạm vi quét"
-                            value={scope}
-                            onChange={(e) => setScope(e.target.value)}
-                        >
-                            <option value="all">Tất cả mod</option>
-                            {Object.entries(categories).map(([key, label]) => (
-                                <option key={key} value={key}>
-                                    {label}
-                                </option>
-                            ))}
-                        </select>
-                        <Button
-                            icon={Wrench}
-                            variant="primary"
-                            disabled={!selected.length || ctx.busy}
-                            onClick={() => void apply()}
-                        >
-                            Sửa {selected.length || ""} tệp
-                        </Button>
-                    </div>
-                }
-            >
-                {issues !== null && manualCount > 0 && (
-                    <p className="muted" style={{ marginBottom: 12 }}>
-                        {manualCount} vấn đề cần kiểm tra thủ công. Launcher tự sửa ORFix / NNFix (gồm mod gộp nhánh if/else, sắp xếp lại slot ps-t lệch gây ám xanh, đổi sai ORFix↔NNFix, TexFx và Face Fix tùy chọn). File DDS/IB thiếu cần khôi phục từ gói mod gốc. INI và thư mục tiền tố DISABLED được bỏ qua.
-                    </p>
-                )}
-                {issues === null ? (
-                    <Empty
-                        icon={ShieldCheck}
-                        title="Sẵn sàng chẩn đoán"
-                        description="Chọn phạm vi và quét để xem các lỗi cấu hình thực tế."
-                        action={
-                            <Button
-                                icon={Search}
-                                onClick={() => void scan()}
-                                disabled={!ctx.data.configured || ctx.busy}
+            {tab === "orfix" && (
+                <Section
+                    title={`Chẩn đoán ORFix / NNFix (${fixableCount} tệp có thể sửa)`}
+                    actions={
+                        <div className="inline-actions" style={{ flexWrap: "wrap" }}>
+                            <label
+                                className="inline-actions"
+                                style={{ gap: 6, cursor: "pointer", fontSize: 13 }}
+                                title="Bật nếu nhân vật bị mất makeup hoặc xuất hiện vòng trắng trên mặt sau khi dùng ORFix"
                             >
-                                Bắt đầu quét
+                                <input
+                                    type="checkbox"
+                                    checked={faceFix}
+                                    disabled={ctx.busy}
+                                    onChange={(e) => {
+                                        const next = e.target.checked;
+                                        void ctx.savePrefs({ faceFix: next });
+                                        if (issues !== null) void scan(next);
+                                    }}
+                                />
+                                <span>Face Fix</span>
+                            </label>
+                            <select
+                                aria-label="Phạm vi quét"
+                                value={scope}
+                                onChange={(e) => setScope(e.target.value)}
+                            >
+                                <option value="all">Tất cả mod</option>
+                                {Object.entries(categories).map(([key, label]) => (
+                                    <option key={key} value={key}>
+                                        {label}
+                                    </option>
+                                ))}
+                            </select>
+                            <Button
+                                icon={Wrench}
+                                variant="primary"
+                                disabled={!selected.length || ctx.busy}
+                                onClick={() => void apply()}
+                            >
+                                Sửa {selected.length || ""} tệp
                             </Button>
-                        }
-                    />
-                ) : issues.length === 0 ? (
-                    <Empty
-                        icon={CheckCircle2}
-                        title="Không phát hiện lỗi"
-                        description="Kiểm tra đã hoàn tất."
-                    />
-                ) : (
-                    <div className="table-wrap">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Chọn</th>
-                                    <th>Mod / Tệp</th>
-                                    <th>Vấn đề</th>
-                                    <th>Trạng thái</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {issues.map((i, n) => (
-                                    <tr key={`${i.path}-${n}`}>
-                                        <td>
-                                            <input
-                                                type="checkbox"
-                                                disabled={!i.fixable}
-                                                checked={
-                                                    i.fixable &&
-                                                    selected.includes(i.path)
-                                                }
-                                                onChange={(e) =>
-                                                    setSelected((v) =>
-                                                        e.target.checked
-                                                            ? [...v, i.path]
-                                                            : v.filter(
-                                                                  (p) =>
-                                                                      p !==
-                                                                      i.path,
-                                                              ),
-                                                    )
-                                                }
-                                            />
-                                        </td>
-                                        <td>
-                                            <strong>{i.modName}</strong>
-                                            <small title={i.path}>
-                                                {i.path.split(/[\\/]/).pop()}{" "}
-                                                {i.line > 0
-                                                    ? `· Dòng ${i.line}`
-                                                    : ""}
-                                            </small>
-                                        </td>
-                                        <td>{i.message}</td>
-                                        <td>
-                                            <Tag
-                                                kind={
-                                                    i.fixable
-                                                        ? "accent"
-                                                        : i.severity === "error"
-                                                          ? "red"
-                                                          : "amber"
-                                                }
-                                            >
-                                                {i.fixable
-                                                    ? "Có thể sửa"
-                                                    : "Cần xử lý thủ công"}
-                                            </Tag>
-                                            {!i.fixable && (
-                                                <IconButton
-                                                    icon={FolderOpen}
-                                                    title="Mở thư mục chứa tệp cần kiểm tra"
-                                                    onClick={() => void ctx.run("open_folder", {
-                                                        path: i.path.replace(/[\\/][^\\/]+$/, ""),
-                                                    })}
+                        </div>
+                    }
+                >
+                    {issues !== null && manualCount > 0 && (
+                        <p className="muted" style={{ marginBottom: 10 }}>
+                            {manualCount} vấn đề cần kiểm tra thủ công. Launcher tự sửa ORFix / NNFix (gồm mod gộp nhánh if/else, sắp xếp lại slot ps-t lệch gây ám xanh, đổi sai ORFix↔NNFix, TexFx và Face Fix tùy chọn).
+                        </p>
+                    )}
+                    {issues === null ? (
+                        <Empty
+                            icon={ShieldCheck}
+                            title="Sẵn sàng chẩn đoán ORFix / NNFix"
+                            description="Quét toàn bộ tệp INI/DDS để phát hiện lỗi nhân vật ám xanh, lệch slot ps-t, thiếu ORFix/NNFix hoặc tài nguyên."
+                            action={
+                                <Button
+                                    icon={Search}
+                                    onClick={() => void scan()}
+                                    disabled={!ctx.data.configured || ctx.busy}
+                                >
+                                    Bắt đầu quét
+                                </Button>
+                            }
+                        />
+                    ) : issues.length === 0 ? (
+                        <Empty
+                            icon={CheckCircle2}
+                            title="Không phát hiện lỗi"
+                            description="Kiểm tra đã hoàn tất."
+                        />
+                    ) : (
+                        <div className="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Chọn</th>
+                                        <th>Mod / Tệp</th>
+                                        <th>Vấn đề</th>
+                                        <th>Trạng thái</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {issues.map((i, n) => (
+                                        <tr key={`${i.path}-${n}`}>
+                                            <td>
+                                                <input
+                                                    type="checkbox"
+                                                    disabled={!i.fixable}
+                                                    checked={
+                                                        i.fixable &&
+                                                        selected.includes(i.path)
+                                                    }
+                                                    onChange={(e) =>
+                                                        setSelected((v) =>
+                                                            e.target.checked
+                                                                ? [...v, i.path]
+                                                                : v.filter(
+                                                                      (p) =>
+                                                                          p !==
+                                                                          i.path,
+                                                                  ),
+                                                        )
+                                                    }
                                                 />
-                                            )}
-                                        </td>
-                                    </tr>
+                                            </td>
+                                            <td>
+                                                <strong>{i.modName}</strong>
+                                                <small title={i.path}>
+                                                    {i.path.split(/[\\/]/).pop()}{" "}
+                                                    {i.line > 0
+                                                        ? `· Dòng ${i.line}`
+                                                        : ""}
+                                                </small>
+                                            </td>
+                                            <td>{i.message}</td>
+                                            <td>
+                                                <Tag
+                                                    kind={
+                                                        i.fixable
+                                                            ? "accent"
+                                                            : i.severity === "error"
+                                                              ? "red"
+                                                              : "amber"
+                                                    }
+                                                >
+                                                    {i.fixable
+                                                        ? "Có thể sửa"
+                                                        : "Thủ công"}
+                                                </Tag>
+                                                {!i.fixable && (
+                                                    <IconButton
+                                                        icon={FolderOpen}
+                                                        title="Mở thư mục chứa tệp cần kiểm tra"
+                                                        onClick={() => void ctx.run("open_folder", {
+                                                            path: i.path.replace(/[\\/][^\\/]+$/, ""),
+                                                        })}
+                                                    />
+                                                )}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </Section>
+            )}
+            {tab === "gi72" && (
+                <Section
+                    title="Cập nhật Hash & Blend VG 3.6 → 7.2 (tích hợp Tool 16433)"
+                    actions={
+                        <div className="inline-actions">
+                            <select
+                                aria-label="Phạm vi quét"
+                                value={scope}
+                                onChange={(e) => setScope(e.target.value)}
+                            >
+                                <option value="all">Tất cả mod</option>
+                                {Object.entries(categories).map(([key, label]) => (
+                                    <option key={key} value={key}>
+                                        {label}
+                                    </option>
                                 ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-            </Section>
-            <Section title="Lịch sử sửa lỗi">
-                {ctx.data.history.length ? (
-                    <div className="table-wrap">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Thao tác</th>
-                                    <th>Ngày</th>
-                                    <th>Kết quả</th>
-                                    <th />
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {ctx.data.history.map((h) => (
-                                    <tr key={h.id}>
-                                        <td>
-                                            <strong>{h.scopeLabel}</strong>
-                                        </td>
-                                        <td>{formatDate(h.timestampUtc)}</td>
-                                        <td>{h.resultMessage}</td>
-                                        <td>
-                                            <Button
-                                                icon={RotateCcw}
-                                                disabled={
-                                                    h.isUndone ||
-                                                    !h.rustBackups ||
-                                                    ctx.busy
-                                                }
-                                                onClick={() =>
-                                                    void ctx.mutate(
-                                                        "undo_fix",
-                                                        { id: h.id },
-                                                        "Đã hoàn tác",
-                                                    )
-                                                }
-                                            >
-                                                {h.isUndone
-                                                    ? "Đã hoàn tác"
-                                                    : "Hoàn tác"}
-                                            </Button>
-                                        </td>
+                            </select>
+                            <Button
+                                icon={Wrench}
+                                variant="primary"
+                                disabled={!giSelected.length || ctx.busy}
+                                onClick={() => void applyGi72()}
+                            >
+                                Sửa {giSelected.length || ""} tệp
+                            </Button>
+                        </div>
+                    }
+                >
+                    <p className="muted" style={{ marginBottom: 10 }}>
+                        Cập nhật hash nhân vật cũ từ phiên bản 3.6–7.2 (4.1, 4.3, 4.4–4.7, 5.4 Mavuika, 7.2 Odette/Vesna) và tự động remap vertex-group cho tệp blend.buf (Amber, Mona, Ningguang, Diluc, Xiao, Venti, Barbara). Tự sao lưu và hỗ trợ Hoàn tác.
+                    </p>
+                    {giIssues === null ? (
+                        <Empty
+                            icon={ShieldCheck}
+                            title="Sẵn sàng quét Hash 3.6–7.2"
+                            description="Quét kho mod để tìm các hash phiên bản cũ và blend.buf cần cập nhật lên 7.2."
+                            action={
+                                <Button
+                                    icon={Search}
+                                    onClick={() => void scanGi72()}
+                                    disabled={!ctx.data.configured || ctx.busy}
+                                >
+                                    Quét Hash 7.2
+                                </Button>
+                            }
+                        />
+                    ) : giIssues.length === 0 ? (
+                        <Empty
+                            icon={CheckCircle2}
+                            title="Không có hash cũ cần cập nhật"
+                            description="Toàn bộ mod đã ở hash tương thích 7.2 hoặc không khớp bảng cũ."
+                        />
+                    ) : (
+                        <div className="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Chọn</th>
+                                        <th>Mod / Tệp</th>
+                                        <th>Phiên bản</th>
+                                        <th>Chi tiết cập nhật</th>
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                ) : (
-                    <Empty icon={Clock} title="Chưa có lịch sử sửa lỗi" />
-                )}
-            </Section>
+                                </thead>
+                                <tbody>
+                                    {giIssues.map((i) => (
+                                        <tr key={i.path}>
+                                            <td>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={giSelected.includes(i.path)}
+                                                    onChange={(e) =>
+                                                        setGiSelected((v) =>
+                                                            e.target.checked
+                                                                ? [...v, i.path]
+                                                                : v.filter((p) => p !== i.path),
+                                                        )
+                                                    }
+                                                />
+                                            </td>
+                                            <td>
+                                                <strong>{i.modName}</strong>
+                                                <small title={i.path}>
+                                                    {i.path.split(/[\\/]/).pop()}
+                                                </small>
+                                            </td>
+                                            <td>
+                                                <div className="inline-actions">
+                                                    {i.versions.map((ver) => (
+                                                        <Tag key={ver} kind="accent">
+                                                            {ver}
+                                                        </Tag>
+                                                    ))}
+                                                    {i.blendFiles > 0 && (
+                                                        <Tag kind="amber">
+                                                            {i.blendFiles} blend.buf
+                                                        </Tag>
+                                                    )}
+                                                </div>
+                                            </td>
+                                            <td>{i.message}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </Section>
+            )}
+            {tab === "history" && (
+                <Section title="Lịch sử sửa lỗi">
+                    {ctx.data.history.length ? (
+                        <div className="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Thao tác</th>
+                                        <th>Ngày</th>
+                                        <th>Kết quả</th>
+                                        <th />
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {ctx.data.history.map((h) => (
+                                        <tr key={h.id}>
+                                            <td>
+                                                <strong>{h.scopeLabel}</strong>
+                                            </td>
+                                            <td>{formatDate(h.timestampUtc)}</td>
+                                            <td>{h.resultMessage}</td>
+                                            <td>
+                                                <Button
+                                                    icon={RotateCcw}
+                                                    disabled={
+                                                        h.isUndone ||
+                                                        !h.rustBackups ||
+                                                        ctx.busy
+                                                    }
+                                                    onClick={() =>
+                                                        void ctx.mutate(
+                                                            "undo_fix",
+                                                            { id: h.id },
+                                                            "Đã hoàn tác",
+                                                        )
+                                                    }
+                                                >
+                                                    {h.isUndone
+                                                        ? "Đã hoàn tác"
+                                                        : "Hoàn tác"}
+                                                </Button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    ) : (
+                        <Empty icon={Clock} title="Chưa có lịch sử sửa lỗi" />
+                    )}
+                </Section>
+            )}
         </div>
     );
 }
+
+const GAME_RESOLUTIONS: { value: string; label: string }[] = [
+    { value: "", label: "Mặc định theo game (không ép)" },
+    { value: "800x600", label: "800 × 600 (4:3)" },
+    { value: "1024x768", label: "1024 × 768 (4:3)" },
+    { value: "1152x864", label: "1152 × 864 (4:3)" },
+    { value: "1280x720", label: "1280 × 720 (16:9 HD)" },
+    { value: "1280x768", label: "1280 × 768 (15:9)" },
+    { value: "1280x800", label: "1280 × 800 (16:10)" },
+    { value: "1280x960", label: "1280 × 960 (4:3)" },
+    { value: "1280x1024", label: "1280 × 1024 (5:4)" },
+    { value: "1360x768", label: "1360 × 768 (16:9)" },
+    { value: "1366x768", label: "1366 × 768 (16:9)" },
+    { value: "1400x1050", label: "1400 × 1050 (4:3)" },
+    { value: "1440x900", label: "1440 × 900 (16:10)" },
+    { value: "1600x900", label: "1600 × 900 (16:9)" },
+    { value: "1600x1024", label: "1600 × 1024 (16:10)" },
+    { value: "1600x1200", label: "1600 × 1200 (4:3)" },
+    { value: "1680x1050", label: "1680 × 1050 (16:10)" },
+    { value: "1920x1080", label: "1920 × 1080 (16:9 Full HD)" },
+    { value: "1920x1200", label: "1920 × 1200 (16:10 WUXGA)" },
+    { value: "2048x1152", label: "2048 × 1152 (16:9)" },
+    { value: "2560x1080", label: "2560 × 1080 (21:9 Ultrawide)" },
+    { value: "2560x1440", label: "2560 × 1440 (16:9 2K QHD)" },
+    { value: "2560x1600", label: "2560 × 1600 (16:10 WQXGA)" },
+    { value: "3440x1440", label: "3440 × 1440 (21:9 Ultrawide QHD)" },
+    { value: "3840x2160", label: "3840 × 2160 (16:9 4K UHD)" },
+];
 
 export function SettingsPage({ ctx }: { ctx: AppContext }) {
     const [settings, setSettings] = useState<Settings>({
         ...ctx.data.settings,
         launchDelay: ctx.data.settings.launchDelay || 1500,
+        backgroundOpacity: ctx.data.settings.backgroundOpacity || 0.82,
     });
-    useEffect(
-        () =>
-            setSettings({
-                ...ctx.data.settings,
-                launchDelay: ctx.data.settings.launchDelay || 1500,
-            }),
-        [ctx.data.file, ctx.data.settings],
+    const isPresetRes = GAME_RESOLUTIONS.some(
+        (r) => r.value === (settings.gameResolution || ""),
     );
+    const [customRes, setCustomRes] = useState(!isPresetRes);
+    useEffect(() => {
+        setSettings({
+            ...ctx.data.settings,
+            launchDelay: ctx.data.settings.launchDelay || 1500,
+            backgroundOpacity: ctx.data.settings.backgroundOpacity || 0.82,
+        });
+        setCustomRes(
+            !GAME_RESOLUTIONS.some(
+                (r) => r.value === (ctx.data.settings.gameResolution || ""),
+            ),
+        );
+    }, [ctx.data.file, ctx.data.settings]);
+    useEffect(() => {
+        return () => {
+            ctx.setPreviewBg(null);
+            ctx.setPreviewOpacity(null);
+        };
+    }, []);
     const patch = (key: keyof Settings, value: string | number | boolean) =>
         setSettings((old) => ({ ...old, [key]: value }));
     async function existing() {
@@ -1440,17 +1820,33 @@ export function SettingsPage({ ctx }: { ctx: AppContext }) {
             ctx.notify(String(e), true);
         }
     }
-    const save = () =>
+    const save = () => {
+        const delay = Number.isFinite(settings.launchDelay)
+            ? Math.min(5000, Math.max(1000, settings.launchDelay))
+            : 1500;
+        const opacity = Number.isFinite(settings.backgroundOpacity)
+            ? Math.min(1, Math.max(0.2, settings.backgroundOpacity))
+            : 0.82;
+        ctx.setPreviewBg(null);
+        ctx.setPreviewOpacity(null);
         void ctx.mutate(
             "save_settings",
-            { settings: { ...settings, theme: ctx.dark ? "dark" : "light" } },
+            {
+                settings: {
+                    ...settings,
+                    launchDelay: delay,
+                    backgroundOpacity: opacity,
+                    theme: ctx.dark ? "dark" : "light",
+                },
+            },
             "Đã lưu cài đặt",
         );
+    };
     return (
         <div className="page settings-page">
             <PageHeader
                 title="Cài đặt"
-                description="Thiết lập đường dẫn cài đặt, hành vi và giao diện launcher."
+                description="Thiết lập đường dẫn, hành vi khay hệ thống, ảnh nền và độ trong suốt launcher."
                 actions={
                     <Button
                         icon={Check}
@@ -1531,12 +1927,89 @@ export function SettingsPage({ ctx }: { ctx: AppContext }) {
                             step={100}
                             value={settings.launchDelay}
                             onChange={(e) =>
-                                patch("launchDelay", Number(e.target.value))
+                                patch("launchDelay", Number(e.target.value) || 1500)
                             }
                         />
                         <span>ms</span>
                     </div>
                 </Field>
+                <div className="form-grid" style={{ marginTop: 12 }}>
+                    <Field
+                        label="Kích cỡ màn hình game"
+                        description="Áp dụng qua tham số chuẩn của Unity (-screen-width / -screen-height), không kéo giãn méo tỷ lệ."
+                    >
+                        <select
+                            aria-label="Kích cỡ màn hình game"
+                            value={customRes ? "__custom__" : settings.gameResolution || ""}
+                            onChange={(e) => {
+                                const v = e.target.value;
+                                if (v === "__custom__") {
+                                    setCustomRes(true);
+                                } else {
+                                    setCustomRes(false);
+                                    patch("gameResolution", v);
+                                    void ctx.savePrefs({ gameResolution: v });
+                                }
+                            }}
+                        >
+                            {GAME_RESOLUTIONS.map((r) => (
+                                <option key={r.value || "default"} value={r.value}>
+                                    {r.label}
+                                </option>
+                            ))}
+                            <option value="__custom__">Tùy chỉnh (Rộng × Cao)...</option>
+                        </select>
+                        {customRes && (
+                            <input
+                                style={{ marginTop: 6 }}
+                                placeholder="Ví dụ: 1920x1040"
+                                value={settings.gameResolution}
+                                onChange={(e) =>
+                                    patch("gameResolution", e.target.value)
+                                }
+                                onBlur={() => {
+                                    if (
+                                        !settings.gameResolution.trim() ||
+                                        /^\s*\d+\s*[xX×]\s*\d+\s*$/.test(
+                                            settings.gameResolution,
+                                        )
+                                    ) {
+                                        void ctx.savePrefs({
+                                            gameResolution: settings.gameResolution,
+                                        });
+                                    }
+                                }}
+                            />
+                        )}
+                    </Field>
+                    <Field
+                        label="Chế độ hiển thị game"
+                        description="Mặc định giữ nguyên chế độ trong game; chỉ ép khi bạn chủ động chọn."
+                    >
+                        <select
+                            aria-label="Chế độ hiển thị game"
+                            value={settings.gameDisplayMode || "default"}
+                            onChange={(e) => {
+                                const v = e.target
+                                    .value as Settings["gameDisplayMode"];
+                                patch("gameDisplayMode", v);
+                                void ctx.savePrefs({ gameDisplayMode: v });
+                            }}
+                        >
+                            <option value="default">Mặc định theo game</option>
+                            <option value="windowed">Cửa sổ (Windowed)</option>
+                            <option value="fullscreen">Toàn màn hình (Fullscreen)</option>
+                            <option value="borderless">
+                                Không viền chuẩn Unity (Borderless)
+                            </option>
+                        </select>
+                    </Field>
+                </div>
+                {ctx.status.legacyLauncherRunning && (
+                    <p className="muted" style={{ color: "var(--amber)", marginTop: 6 }}>
+                        Lưu ý: bản HoYoLauncher.exe (C# cũ) đang chạy ngầm trong khay hệ thống có thể tự kéo giãn cửa sổ game thành toàn màn hình không viền. Hãy thoát bản cũ để giữ đúng kích cỡ đã chọn.
+                    </p>
+                )}
             </Section>
             <Section
                 title="Kho dữ liệu"
@@ -1548,7 +2021,7 @@ export function SettingsPage({ ctx }: { ctx: AppContext }) {
             >
                 <div className="settings-callout">
                     <span className="shortcut-icon">
-                        <FolderOpen size={23} />
+                        <FolderOpen size={21} />
                     </span>
                     <div>
                         <strong>Mở kho dữ liệu hiện có</strong>
@@ -1582,50 +2055,177 @@ export function SettingsPage({ ctx }: { ctx: AppContext }) {
                     </div>
                 )}
             </Section>
-            <Section title="Giao diện">
+            <Section title="Giao diện & Ảnh nền">
                 <div className="setting-row">
                     <div>
                         <strong>Chủ đề</strong>
                         <small>
-                            Chọn màu nền phù hợp với không gian làm việc.
+                            Tự động lưu vào kho dữ liệu khi thay đổi.
                         </small>
                     </div>
                     <div className="theme-options">
                         <button
                             className={ctx.dark ? "selected" : ""}
-                            onClick={() => !ctx.dark && ctx.setTheme()}
+                            onClick={() => ctx.setTheme(true)}
                         >
                             <span className="theme-preview dark-preview" />
                             Tối
                         </button>
                         <button
                             className={!ctx.dark ? "selected" : ""}
-                            onClick={() => ctx.dark && ctx.setTheme()}
+                            onClick={() => ctx.setTheme(false)}
                         >
                             <span className="theme-preview light-preview" />
                             Sáng
                         </button>
                     </div>
                 </div>
+                <div className="setting-row">
+                    <div>
+                        <strong>Hiển thị thư viện mặc định</strong>
+                        <small>Chọn dạng danh sách gọn hoặc dạng lưới thẻ ảnh.</small>
+                    </div>
+                    <div className="theme-options">
+                        <button
+                            className={settings.libraryLayout !== "grid" ? "selected" : ""}
+                            onClick={() => {
+                                patch("libraryLayout", "list");
+                                void ctx.savePrefs({ libraryLayout: "list" });
+                            }}
+                        >
+                            Danh sách
+                        </button>
+                        <button
+                            className={settings.libraryLayout === "grid" ? "selected" : ""}
+                            onClick={() => {
+                                patch("libraryLayout", "grid");
+                                void ctx.savePrefs({ libraryLayout: "grid" });
+                            }}
+                        >
+                            Lưới
+                        </button>
+                    </div>
+                </div>
+                <PathField
+                    label="Ảnh nền toàn launcher"
+                    value={settings.backgroundImage}
+                    extensions={["jpg", "jpeg", "png", "webp", "bmp"]}
+                    onChange={(v) => {
+                        patch("backgroundImage", v);
+                        ctx.setPreviewBg(v);
+                        void ctx.savePrefs({ backgroundImage: v });
+                    }}
+                />
+                <div className="setting-row">
+                    <div>
+                        <strong>Độ mờ lớp nền giao diện ({Math.round(settings.backgroundOpacity * 100)}%)</strong>
+                        <small>
+                            Kéo thấp hơn để nhìn rõ ảnh nền hơn; mặc định 82% cân bằng giữa ảnh nền và độ dễ đọc.
+                        </small>
+                    </div>
+                    <div className="inline-actions">
+                        <input
+                            type="range"
+                            min={0.2}
+                            max={1}
+                            step={0.02}
+                            value={settings.backgroundOpacity}
+                            onChange={(e) => {
+                                const val = Number(e.target.value);
+                                patch("backgroundOpacity", val);
+                                ctx.setPreviewOpacity(val);
+                            }}
+                            onPointerUp={() =>
+                                void ctx.savePrefs({
+                                    backgroundOpacity: settings.backgroundOpacity,
+                                })
+                            }
+                        />
+                        <Button
+                            variant="ghost"
+                            icon={RotateCcw}
+                            onClick={() => {
+                                patch("backgroundOpacity", 0.82);
+                                ctx.setPreviewOpacity(0.82);
+                                void ctx.savePrefs({ backgroundOpacity: 0.82 });
+                            }}
+                        >
+                            82%
+                        </Button>
+                    </div>
+                </div>
+                {settings.backgroundImage && (
+                    <div className="inline-actions" style={{ marginBottom: 10 }}>
+                        <Button
+                            variant="ghost"
+                            icon={RotateCcw}
+                            onClick={() => {
+                                patch("backgroundImage", "");
+                                ctx.setPreviewBg("");
+                                void ctx.savePrefs({ backgroundImage: "" });
+                            }}
+                        >
+                            Gỡ ảnh nền launcher
+                        </Button>
+                    </div>
+                )}
                 <PathField
                     label="Ảnh bìa màn hình tổng quan"
                     value={settings.heroImage}
                     extensions={["jpg", "jpeg", "png", "webp"]}
-                    onChange={(v) => patch("heroImage", v)}
+                    onChange={(v) => {
+                        patch("heroImage", v);
+                        void ctx.savePrefs({ heroImage: v });
+                    }}
                 />
                 <div className="inline-actions">
                     <Button
                         variant="ghost"
                         icon={RotateCcw}
-                        onClick={() => patch("heroImage", "")}
+                        onClick={() => {
+                            patch("heroImage", "");
+                            void ctx.savePrefs({ heroImage: "" });
+                        }}
                     >
-                        Ảnh mặc định
+                        Ảnh bìa mặc định
                     </Button>
+                </div>
+            </Section>
+            <Section title="Khay hệ thống">
+                <div className="setting-row">
+                    <div>
+                        <strong>Thu nhỏ xuống khay hệ thống</strong>
+                        <small>Ẩn cửa sổ launcher vào biểu tượng tray khi thu nhỏ.</small>
+                    </div>
+                    <Switch
+                        label="Thu nhỏ xuống khay hệ thống"
+                        checked={settings.minimizeToTray}
+                        onChange={() => {
+                            const next = !settings.minimizeToTray;
+                            patch("minimizeToTray", next);
+                            void ctx.savePrefs({ minimizeToTray: next });
+                        }}
+                    />
+                </div>
+                <div className="setting-row">
+                    <div>
+                        <strong>Đóng cửa sổ ẩn xuống khay</strong>
+                        <small>Bấm nút X sẽ ẩn vào khay hệ thống thay vì thoát hoàn toàn (chuột phải icon tray để Thoát).</small>
+                    </div>
+                    <Switch
+                        label="Đóng cửa sổ ẩn xuống khay"
+                        checked={settings.closeToTray}
+                        onChange={() => {
+                            const next = !settings.closeToTray;
+                            patch("closeToTray", next);
+                            void ctx.savePrefs({ closeToTray: next });
+                        }}
+                    />
                 </div>
             </Section>
             <div className="settings-footer">
                 <span className="muted">
-                    Thay đổi đường dẫn có hiệu lực sau khi lưu.
+                    Mọi cấu hình giao diện được lưu tự động; thay đổi đường dẫn có hiệu lực sau khi bấm Lưu cài đặt.
                 </span>
                 <Button
                     variant="primary"

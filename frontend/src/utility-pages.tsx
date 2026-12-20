@@ -302,10 +302,13 @@ export function MacroPage({ ctx }: { ctx: AppContext }) {
                     <div>
                         <strong>Dừng khẩn cấp</strong>
                         <small>
-                            Nhấn Pause khi đang phát để dừng và nhả phím.
+                            Nhấn Pause hoặc Ctrl + Alt + Shift + F12 khi đang phát để dừng và nhả toàn bộ phím/chuột.
                         </small>
                     </div>
-                    <kbd>Pause</kbd>
+                    <div className="inline-actions">
+                        <kbd>Pause</kbd>
+                        <kbd>Ctrl+Alt+Shift+F12</kbd>
+                    </div>
                 </div>
             </Section>
             {editing && (
@@ -341,6 +344,36 @@ export function MacroPage({ ctx }: { ctx: AppContext }) {
                                         ...editing,
                                         repeatCount: Number(e.target.value),
                                         stopMode: 2,
+                                    })
+                                }
+                            />
+                        </Field>
+                    </div>
+                    <div className="form-grid">
+                        <Field label="Jitter tối thiểu (ms)">
+                            <input
+                                type="number"
+                                min={0}
+                                max={5000}
+                                value={editing.jitterMinMs || 0}
+                                onChange={(e) =>
+                                    setEditing({
+                                        ...editing,
+                                        jitterMinMs: Number(e.target.value) || 0,
+                                    })
+                                }
+                            />
+                        </Field>
+                        <Field label="Jitter tối đa (ms)">
+                            <input
+                                type="number"
+                                min={0}
+                                max={5000}
+                                value={editing.jitterMaxMs || 0}
+                                onChange={(e) =>
+                                    setEditing({
+                                        ...editing,
+                                        jitterMaxMs: Number(e.target.value) || 0,
                                     })
                                 }
                             />
@@ -521,10 +554,14 @@ export function MacroPage({ ctx }: { ctx: AppContext }) {
 }
 
 export function StarLuxePage({ ctx }: { ctx: AppContext }) {
-    const [directory, setDirectory] = useState("");
-    const [ini, setIni] = useState("");
+    const [directory, setDirectory] = useState(ctx.data.settings.starluxeDir || "");
+    const [ini, setIni] = useState(ctx.data.settings.starluxeIni || "");
     const [presets, setPresets] = useState<string[]>([]);
     const [selected, setSelected] = useState("");
+    useEffect(() => {
+        setDirectory(ctx.data.settings.starluxeDir || "");
+        setIni(ctx.data.settings.starluxeIni || "");
+    }, [ctx.data.settings.starluxeDir, ctx.data.settings.starluxeIni]);
     async function scan() {
         const result = await ctx.run<string[]>("list_presets", {
             path: directory,
@@ -570,13 +607,19 @@ export function StarLuxePage({ ctx }: { ctx: AppContext }) {
                     label="Thư mục chứa preset"
                     directory
                     value={directory}
-                    onChange={setDirectory}
+                    onChange={(v) => {
+                        setDirectory(v);
+                        void ctx.savePrefs({ starluxeDir: v });
+                    }}
                 />
                 <PathField
                     label="Tệp ReShade.ini của game"
                     value={ini}
                     extensions={["ini"]}
-                    onChange={setIni}
+                    onChange={(v) => {
+                        setIni(v);
+                        void ctx.savePrefs({ starluxeIni: v });
+                    }}
                 />
                 <div className="inline-actions">
                     <Button
@@ -655,37 +698,17 @@ export function HoYoLabPage({ ctx }: { ctx: AppContext }) {
             <Section
                 title="Tài khoản"
                 actions={
-                    <Button
-                        icon={Plus}
-                        variant="primary"
-                        onClick={() =>
-                            ctx.data.configured
-                                ? setAdding(true)
-                                : ctx.go("settings")
-                        }
-                    >
-                        Thêm tài khoản
-                    </Button>
-                }
-            >
-                {ctx.data.accounts.length ? (
-                    ctx.data.accounts.map((a) => (
-                        <div className="account-row" key={a.id}>
-                            <span className="shortcut-icon">
-                                <UserRound size={23} />
-                            </span>
-                            <div>
-                                <strong>{a.name}</strong>
-                                <small>HoYoLAB</small>
-                            </div>
+                    <div className="inline-actions">
+                        {ctx.data.accounts.length > 0 && (
                             <Button
                                 icon={Check}
+                                disabled={ctx.busy}
                                 onClick={async () => {
                                     const result = await ctx.run<{
                                         snapshot: Snapshot;
                                         message: string;
                                         success: boolean;
-                                    }>("hoyolab_checkin", { id: a.id });
+                                    }>("hoyolab_checkin_all");
                                     if (result) {
                                         ctx.setData(result.snapshot);
                                         ctx.notify(
@@ -695,8 +718,77 @@ export function HoYoLabPage({ ctx }: { ctx: AppContext }) {
                                     }
                                 }}
                             >
-                                Điểm danh
+                                Điểm danh tất cả
                             </Button>
+                        )}
+                        <Button
+                            icon={Plus}
+                            variant="primary"
+                            onClick={() =>
+                                ctx.data.configured
+                                    ? setAdding(true)
+                                    : ctx.go("settings")
+                            }
+                        >
+                            Thêm tài khoản
+                        </Button>
+                    </div>
+                }
+            >
+                {ctx.data.accounts.length ? (
+                    ctx.data.accounts.map((a) => (
+                        <div className="account-row" key={a.id}>
+                            <span className="shortcut-icon">
+                                <UserRound size={21} />
+                            </span>
+                            <div>
+                                <strong>{a.name}</strong>
+                                <small>
+                                    {a.lastResult || "HoYoLAB"}
+                                    {a.resin !== undefined && a.maxResin
+                                        ? ` · Nhựa ${a.resin}/${a.maxResin}`
+                                        : ""}
+                                </small>
+                            </div>
+                            <div className="inline-actions">
+                                {a.lastResult && (
+                                    <Tag kind={a.lastSuccess ? "green" : "amber"}>
+                                        {a.lastSuccess ? "Đã điểm danh" : "Cần kiểm tra"}
+                                    </Tag>
+                                )}
+                                <Button
+                                    icon={Check}
+                                    disabled={ctx.busy}
+                                    onClick={async () => {
+                                        const result = await ctx.run<{
+                                            snapshot: Snapshot;
+                                            message: string;
+                                            success: boolean;
+                                        }>("hoyolab_checkin", { id: a.id });
+                                        if (result) {
+                                            ctx.setData(result.snapshot);
+                                            ctx.notify(
+                                                result.message,
+                                                !result.success,
+                                            );
+                                        }
+                                    }}
+                                >
+                                    Điểm danh
+                                </Button>
+                                <IconButton
+                                    icon={Trash2}
+                                    title="Xóa tài khoản"
+                                    onClick={() => {
+                                        if (window.confirm(`Xóa tài khoản ${a.name}?`))
+                                            void ctx.mutate(
+                                                "hoyolab_remove",
+                                                { id: a.id },
+                                                "Đã xóa tài khoản",
+                                            );
+                                    }}
+                                />
+                            </div>
                         </div>
                     ))
                 ) : (
@@ -905,16 +997,29 @@ export function ResourcePage({
 }
 
 export function Live2DPage({ ctx }: { ctx: AppContext }) {
-    const [exe, setExe] = useState(localStorage.getItem("hoyo-pet-exe") || "");
-    const [model, setModel] = useState(
-        localStorage.getItem("hoyo-pet-model") || "",
+    const [exe, setExe] = useState(
+        ctx.data.settings.petExe || localStorage.getItem("hoyo-pet-exe") || "",
     );
-    const [scale, setScale] = useState(1);
-    const [clickThrough, setClickThrough] = useState(false);
+    const [model, setModel] = useState(
+        ctx.data.settings.petModel ||
+            localStorage.getItem("hoyo-pet-model") ||
+            "",
+    );
+    const [scale, setScale] = useState(ctx.data.settings.petScale || 1);
+    const [clickThrough, setClickThrough] = useState(
+        !!ctx.data.settings.petClickThrough,
+    );
     useEffect(() => {
-        localStorage.setItem("hoyo-pet-exe", exe);
-        localStorage.setItem("hoyo-pet-model", model);
-    }, [exe, model]);
+        if (ctx.data.settings.petExe) setExe(ctx.data.settings.petExe);
+        if (ctx.data.settings.petModel) setModel(ctx.data.settings.petModel);
+        if (ctx.data.settings.petScale) setScale(ctx.data.settings.petScale);
+        setClickThrough(!!ctx.data.settings.petClickThrough);
+    }, [
+        ctx.data.settings.petExe,
+        ctx.data.settings.petModel,
+        ctx.data.settings.petScale,
+        ctx.data.settings.petClickThrough,
+    ]);
     return (
         <div className="page">
             <PageHeader
@@ -924,7 +1029,7 @@ export function Live2DPage({ ctx }: { ctx: AppContext }) {
             <section className="feature-banner pet-banner">
                 <div>
                     <span className="feature-icon">
-                        <Bot size={28} />
+                        <Bot size={26} />
                     </span>
                     <h2>Desktop companion</h2>
                     <p>
@@ -932,20 +1037,28 @@ export function Live2DPage({ ctx }: { ctx: AppContext }) {
                         trên desktop.
                     </p>
                 </div>
-                <Bot size={150} className="feature-art" />
+                <Bot size={132} className="feature-art" />
             </section>
             <Section title="Runtime Live2D">
                 <PathField
                     label="AlyaPet.exe"
                     extensions={["exe"]}
                     value={exe}
-                    onChange={setExe}
+                    onChange={(v) => {
+                        setExe(v);
+                        localStorage.setItem("hoyo-pet-exe", v);
+                        void ctx.savePrefs({ petExe: v });
+                    }}
                 />
                 <PathField
                     label="Model Cubism (.model3.json)"
                     extensions={["json"]}
                     value={model}
-                    onChange={setModel}
+                    onChange={(v) => {
+                        setModel(v);
+                        localStorage.setItem("hoyo-pet-model", v);
+                        void ctx.savePrefs({ petModel: v });
+                    }}
                 />
                 <div className="inline-actions">
                     <Button
@@ -1003,11 +1116,12 @@ export function Live2DPage({ ctx }: { ctx: AppContext }) {
                         step={0.05}
                         value={scale}
                         onChange={(e) => setScale(Number(e.target.value))}
-                        onPointerUp={() =>
+                        onPointerUp={() => {
+                            void ctx.savePrefs({ petScale: scale });
                             void ctx.run("pet_control", {
                                 command: `scale ${scale}`,
-                            })
-                        }
+                            });
+                        }}
                     />
                 </div>
                 <div className="setting-row">
@@ -1021,6 +1135,7 @@ export function Live2DPage({ ctx }: { ctx: AppContext }) {
                         onChange={() => {
                             const next = !clickThrough;
                             setClickThrough(next);
+                            void ctx.savePrefs({ petClickThrough: next });
                             void ctx.run("pet_control", {
                                 command: `clickthrough ${next ? "on" : "off"}`,
                             });
@@ -1033,9 +1148,22 @@ export function Live2DPage({ ctx }: { ctx: AppContext }) {
 }
 
 export function PluginsPage({ ctx }: { ctx: AppContext }) {
-    const [interval, setIntervalValue] = useState(250);
-    const [threshold, setThreshold] = useState(0.86);
-    const [first, setFirst] = useState(true);
+    const [interval, setIntervalValue] = useState(
+        ctx.data.settings.storyInterval || 250,
+    );
+    const [threshold, setThreshold] = useState(
+        ctx.data.settings.storyThreshold || 0.86,
+    );
+    const [first, setFirst] = useState(ctx.data.settings.storyFirst ?? true);
+    useEffect(() => {
+        setIntervalValue(ctx.data.settings.storyInterval || 250);
+        setThreshold(ctx.data.settings.storyThreshold || 0.86);
+        setFirst(ctx.data.settings.storyFirst ?? true);
+    }, [
+        ctx.data.settings.storyInterval,
+        ctx.data.settings.storyThreshold,
+        ctx.data.settings.storyFirst,
+    ]);
     const [url, setUrl] = useState("");
     const [result, setResult] = useState<{
         name: string;
@@ -1136,9 +1264,11 @@ export function PluginsPage({ ctx }: { ctx: AppContext }) {
                             min={100}
                             max={2000}
                             value={interval}
-                            onChange={(e) =>
-                                setIntervalValue(Number(e.target.value))
-                            }
+                            onChange={(e) => {
+                                const v = Number(e.target.value) || 250;
+                                setIntervalValue(v);
+                                void ctx.savePrefs({ storyInterval: v });
+                            }}
                         />
                     </Field>
                     <Field label="Ngưỡng khớp ảnh">
@@ -1148,9 +1278,11 @@ export function PluginsPage({ ctx }: { ctx: AppContext }) {
                             max={0.95}
                             step={0.01}
                             value={threshold}
-                            onChange={(e) =>
-                                setThreshold(Number(e.target.value))
-                            }
+                            onChange={(e) => {
+                                const v = Number(e.target.value) || 0.86;
+                                setThreshold(v);
+                                void ctx.savePrefs({ storyThreshold: v });
+                            }}
                         />
                     </Field>
                 </div>
@@ -1165,7 +1297,11 @@ export function PluginsPage({ ctx }: { ctx: AppContext }) {
                     <Switch
                         label="Ưu tiên đáp án đầu"
                         checked={first}
-                        onChange={() => setFirst((v) => !v)}
+                        onChange={() => {
+                            const next = !first;
+                            setFirst(next);
+                            void ctx.savePrefs({ storyFirst: next });
+                        }}
                     />
                 </div>
             </Section>

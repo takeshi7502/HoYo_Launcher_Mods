@@ -214,6 +214,200 @@ pub fn first_image(root: &Path) -> String {
         .unwrap_or_default()
 }
 
+const KNOWN_CHARACTERS: &[&str] = &[
+    "Albedo",
+    "Alhaitham",
+    "Aloy",
+    "Amber",
+    "Arataki Itto",
+    "Arlecchino",
+    "Baizhu",
+    "Barbara",
+    "Beidou",
+    "Bennett",
+    "Candace",
+    "Charlotte",
+    "Chasca",
+    "Chevreuse",
+    "Chiori",
+    "Chongyun",
+    "Citlali",
+    "Clorinde",
+    "Collei",
+    "Columbina",
+    "Cyno",
+    "Dahlia",
+    "Dehya",
+    "Diluc",
+    "Diona",
+    "Dori",
+    "Emilie",
+    "Escoffier",
+    "Eula",
+    "Faruzan",
+    "Fischl",
+    "Flins",
+    "Freminet",
+    "Furina",
+    "Gaming",
+    "Ganyu",
+    "Gorou",
+    "Hu Tao",
+    "Iansan",
+    "Ifa",
+    "Ineffa",
+    "Jean",
+    "Kachina",
+    "Kaedehara Kazuha",
+    "Kaeya",
+    "Kamisato Ayaka",
+    "Kamisato Ayato",
+    "Kaveh",
+    "Keqing",
+    "Kinich",
+    "Kirara",
+    "Klee",
+    "Kujou Sara",
+    "Kuki Shinobu",
+    "Lan Yan",
+    "Lauma",
+    "Layla",
+    "Lisa",
+    "Lynette",
+    "Lyney",
+    "Mavuika",
+    "Mika",
+    "Mizuki",
+    "Mona",
+    "Mualani",
+    "Nahida",
+    "Navia",
+    "Nefer",
+    "Neuvillette",
+    "Nilou",
+    "Ningguang",
+    "Noelle",
+    "Ororon",
+    "Qiqi",
+    "Raiden Shogun",
+    "Razor",
+    "Rosaria",
+    "Sangonomiya Kokomi",
+    "Sayu",
+    "Sethos",
+    "Shenhe",
+    "Shikanoin Heizou",
+    "Sigewinne",
+    "Skirk",
+    "Sucrose",
+    "Tartaglia",
+    "Thoma",
+    "Tighnari",
+    "Traveler",
+    "Varesa",
+    "Venti",
+    "Wanderer",
+    "Wriothesley",
+    "Xiangling",
+    "Xianyun",
+    "Xiao",
+    "Xilonen",
+    "Xingqiu",
+    "Xinyan",
+    "Yae Miko",
+    "Yanfei",
+    "Yaoyao",
+    "Yelan",
+    "Yoimiya",
+    "Yun Jin",
+    "Zhongli",
+];
+
+fn normalize_key(s: &str) -> String {
+    s.chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
+}
+
+fn guess_character_entity(store: &Store, root: &Path, mod_name: &str) -> Option<String> {
+    let mut haystacks = vec![normalize_key(mod_name)];
+    for entry in WalkDir::new(root)
+        .max_depth(3)
+        .follow_links(false)
+        .into_iter()
+        .filter_map(|e| e.ok())
+        .filter(|e| {
+            e.file_type().is_file()
+                && e.path()
+                    .extension()
+                    .and_then(|v| v.to_str())
+                    .is_some_and(|v| v.eq_ignore_ascii_case("ini"))
+        })
+        .take(6)
+    {
+        if let Some(stem) = entry.path().file_stem().and_then(|s| s.to_str()) {
+            haystacks.push(normalize_key(stem));
+        }
+        if let Ok(bytes) = fs::read(entry.path()) {
+            let text = String::from_utf8_lossy(&bytes);
+            for line in text.lines().take(200) {
+                let t = line.trim();
+                if t.starts_with('[') && t.ends_with(']') {
+                    let lower = t.to_ascii_lowercase();
+                    if lower.contains("textureoverride") || lower.contains("resource") {
+                        haystacks.push(normalize_key(t));
+                    }
+                }
+            }
+        }
+    }
+
+    // 1. Prefer matching existing character groups in user's database.
+    let mut existing: Vec<&String> = store.db.characters.keys().collect();
+    existing.sort_by_key(|b| std::cmp::Reverse(b.len()));
+    for ent in existing {
+        let key = normalize_key(ent);
+        if key.len() >= 3 && haystacks.iter().any(|h| h.contains(&key)) {
+            return Some(ent.clone());
+        }
+    }
+
+    // 2. Match built-in Genshin character roster (full name or last word >= 4 chars).
+    let mut best: Option<(&str, usize)> = None;
+    for &ch in KNOWN_CHARACTERS {
+        let full = normalize_key(ch);
+        let short = ch
+            .split_whitespace()
+            .last()
+            .map(normalize_key)
+            .unwrap_or_default();
+        for token in [full, short] {
+            if token.len() >= 4 && haystacks.iter().any(|h| h.contains(&token)) {
+                if best.is_none_or(|(_, len)| token.len() > len) {
+                    best = Some((ch, token.len()));
+                }
+            }
+        }
+    }
+    best.map(|(name, _)| name.to_owned())
+}
+
+fn unwrap_single_dir(stage: &Path) -> Result<()> {
+    let entries: Vec<_> = fs::read_dir(stage)
+        .map_err(store::err)?
+        .filter_map(|e| e.ok())
+        .collect();
+    if entries.len() == 1 && entries[0].file_type().is_ok_and(|t| t.is_dir()) {
+        let inner = entries[0].path();
+        let temp = stage.with_file_name(format!(".unwrap-{}", store::id()));
+        fs::rename(&inner, &temp).map_err(store::err)?;
+        fs::remove_dir(stage).map_err(store::err)?;
+        fs::rename(&temp, stage).map_err(store::err)?;
+    }
+    Ok(())
+}
+
 pub fn import(store: &mut Store, source: &Path, category: &str, entity: &str) -> Result<String> {
     if store.file.is_none() {
         return Err("Hãy thiết lập kho dữ liệu trước".into());
@@ -222,20 +416,8 @@ pub fn import(store: &mut Store, source: &Path, category: &str, entity: &str) ->
         return Err("Không tìm thấy file hoặc thư mục mod".into());
     }
     let data = PathBuf::from(&store.db.settings.data_path);
-    let parent = if category == "unsorted" {
-        data.clone()
-    } else {
-        data.join(store::category_dir(category)?)
-            .join(store::safe_name(entity)?)
-    };
-    fs::create_dir_all(&parent).map_err(store::err)?;
-    if source.is_dir()
-        && (source.canonicalize().map_err(store::err)?
-            == parent.canonicalize().map_err(store::err)?
-            || store::under(&parent, source))
-    {
-        return Err("Không thể sao chép thư mục vào chính nó".into());
-    }
+    fs::create_dir_all(&data).map_err(store::err)?;
+
     let base = if source.is_dir() {
         source.file_name()
     } else {
@@ -244,6 +426,48 @@ pub fn import(store: &mut Store, source: &Path, category: &str, entity: &str) ->
     .and_then(|n| n.to_str())
     .ok_or("Tên mod không hợp lệ")?;
     let base = store::safe_name(base)?;
+
+    let stage = data.join(format!(".import-{}", store::id()));
+    fs::create_dir(&stage).map_err(store::err)?;
+    let extraction = if source.is_dir() {
+        if source.canonicalize().map_err(store::err)? == data.canonicalize().map_err(store::err)?
+            || store::under(&data, source)
+        {
+            Err("Không thể sao chép thư mục vào chính nó".into())
+        } else {
+            copy_tree(source, &stage)
+        }
+    } else if source
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("zip"))
+    {
+        extract_zip(source, &stage).and_then(|_| unwrap_single_dir(&stage))
+    } else {
+        Err("Định dạng này cần giải nén trước. Hỗ trợ thư mục và ZIP".into())
+    };
+    if let Err(error) = extraction {
+        let _ = fs::remove_dir_all(&stage);
+        return Err(error);
+    }
+
+    let (resolved_cat, resolved_ent) = if category == "auto" {
+        if let Some(ch) = guess_character_entity(store, &stage, &base) {
+            ("characters".to_owned(), ch)
+        } else {
+            ("unsorted".to_owned(), String::new())
+        }
+    } else {
+        (category.to_owned(), entity.to_owned())
+    };
+
+    let parent = if resolved_cat == "unsorted" {
+        data.clone()
+    } else {
+        data.join(store::category_dir(&resolved_cat)?)
+            .join(store::safe_name(&resolved_ent)?)
+    };
+    fs::create_dir_all(&parent).map_err(store::err)?;
+
     let used = store.db.mods();
     let mut name = base.clone();
     let mut index = 2;
@@ -254,41 +478,229 @@ pub fn import(store: &mut Store, source: &Path, category: &str, entity: &str) ->
         index += 1;
     }
     let target = parent.join(&name);
-    let stage = parent.join(format!(".import-{}", store::id()));
-    fs::create_dir(&stage).map_err(store::err)?;
-    let extraction = if source.is_dir() {
-        copy_tree(source, &stage)
-    } else if source
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("zip"))
-    {
-        extract_zip(source, &stage)
-    } else {
-        Err("Định dạng này cần giải nén trước. Hỗ trợ thư mục và ZIP".into())
-    };
-    if let Err(error) = extraction {
-        let _ = fs::remove_dir_all(&stage);
-        return Err(error);
-    }
     if let Err(error) = fs::rename(&stage, &target) {
         let _ = fs::remove_dir_all(&stage);
         return Err(store::err(error));
     }
     let item = ModItem {
-        id: format!("{category}_{}", store::id()),
+        id: format!("{resolved_cat}_{}", store::id()),
         name: name.clone(),
         folder: target.to_string_lossy().into_owned(),
         icon: first_image(&target),
         ..Default::default()
     };
     let old_db = store.db.clone();
-    store.db.items_mut(category, entity)?.push(item);
+    store.db.items_mut(&resolved_cat, &resolved_ent)?.push(item);
     if let Err(e) = store.save() {
         store.db = old_db;
         let _ = fs::remove_dir_all(&target);
         return Err(e);
     }
     Ok(name)
+}
+
+pub fn sync_library(store: &mut Store) -> Result<usize> {
+    if store.file.is_none() {
+        return Err("Hãy thiết lập kho dữ liệu trước".into());
+    }
+    let data = PathBuf::from(&store.db.settings.data_path);
+    if !data.is_dir() {
+        return Err("Thư mục Data Mods không tồn tại".into());
+    }
+    let existing_paths: Vec<PathBuf> = store
+        .db
+        .mods()
+        .into_iter()
+        .map(|m| {
+            PathBuf::from(&m.item.folder)
+                .canonicalize()
+                .unwrap_or_else(|_| PathBuf::from(&m.item.folder))
+        })
+        .collect();
+    let mut added = 0usize;
+    let old_db = store.db.clone();
+
+    for category in ["characters", "weapons", "effects"] {
+        let cat_dir = data.join(store::category_dir(category)?);
+        let Ok(entities) = fs::read_dir(&cat_dir) else {
+            continue;
+        };
+        for ent_entry in entities.flatten() {
+            if !ent_entry.file_type().is_ok_and(|t| t.is_dir()) {
+                continue;
+            }
+            let ent_name = ent_entry.file_name().to_string_lossy().into_owned();
+            if ent_name.starts_with('.') {
+                continue;
+            }
+            let Ok(mods_dir) = fs::read_dir(ent_entry.path()) else {
+                continue;
+            };
+            for mod_entry in mods_dir.flatten() {
+                if !mod_entry.file_type().is_ok_and(|t| t.is_dir()) {
+                    continue;
+                }
+                let mod_name = mod_entry.file_name().to_string_lossy().into_owned();
+                if mod_name.starts_with('.') {
+                    continue;
+                }
+                let mod_path = mod_entry.path();
+                let canon = mod_path.canonicalize().unwrap_or_else(|_| mod_path.clone());
+                if existing_paths.iter().any(|p| p == &canon) {
+                    continue;
+                }
+                let item = ModItem {
+                    id: format!("{category}_{}", store::id()),
+                    name: mod_name,
+                    folder: mod_path.to_string_lossy().into_owned(),
+                    icon: first_image(&mod_path),
+                    ..Default::default()
+                };
+                store.db.items_mut(category, &ent_name)?.push(item);
+                added += 1;
+            }
+        }
+    }
+
+    reconcile(&mut store.db);
+    if added > 0 {
+        if let Err(e) = store.save() {
+            store.db = old_db;
+            return Err(e);
+        }
+    }
+    Ok(added)
+}
+
+pub fn update_mod(
+    store: &mut Store,
+    id: &str,
+    new_name: &str,
+    new_category: &str,
+    new_entity: &str,
+) -> Result<()> {
+    let item = store.db.find(id)?;
+    let safe_mod = store::safe_name(new_name)?;
+    let safe_ent = if new_category == "unsorted" {
+        String::new()
+    } else {
+        store::safe_name(new_entity)?
+    };
+    let data = PathBuf::from(&store.db.settings.data_path);
+    let was_enabled = item.item.enabled;
+    let old_db = store.db.clone();
+    let old_folder = PathBuf::from(&item.item.folder);
+    let target_parent = if new_category == "unsorted" {
+        data.clone()
+    } else {
+        data.join(store::category_dir(new_category)?)
+            .join(&safe_ent)
+    };
+    fs::create_dir_all(&target_parent).map_err(store::err)?;
+    let mut target_folder = old_folder.clone();
+    let moved_dir = store::under(&old_folder, &data)
+        && (old_folder.parent() != Some(target_parent.as_path())
+            || old_folder
+                .file_name()
+                .is_none_or(|n| !n.to_string_lossy().eq_ignore_ascii_case(&safe_mod)));
+
+    if moved_dir {
+        target_folder = target_parent.join(&safe_mod);
+        if target_folder.exists() && target_folder != old_folder {
+            return Err("Thư mục mod đích đã tồn tại".into());
+        }
+        if was_enabled {
+            set_link(&store.db, &item, false)?;
+        }
+        if let Err(e) = fs::rename(&old_folder, &target_folder) {
+            if was_enabled {
+                let _ = set_link(&store.db, &item, true);
+            }
+            return Err(store::err(e));
+        }
+    }
+
+    let mut updated = item.item.clone();
+    updated.name = safe_mod;
+    updated.folder = target_folder.to_string_lossy().into_owned();
+    if moved_dir {
+        updated.icon = first_image(&target_folder);
+    }
+
+    store
+        .db
+        .items_mut(&item.category, &item.entity)?
+        .retain(|m| m.id != id);
+    store
+        .db
+        .items_mut(new_category, &safe_ent)?
+        .push(updated.clone());
+
+    if moved_dir && was_enabled {
+        let new_view = store.db.find(id)?;
+        if let Err(e) = set_link(&store.db, &new_view, true) {
+            let _ = fs::rename(&target_folder, &old_folder);
+            store.db = old_db;
+            let _ = set_link(&store.db, &item, true);
+            return Err(e);
+        }
+    }
+
+    if let Err(e) = store.save() {
+        if moved_dir {
+            if was_enabled {
+                if let Ok(nv) = store.db.find(id) {
+                    let _ = set_link(&store.db, &nv, false);
+                }
+            }
+            let _ = fs::rename(&target_folder, &old_folder);
+        }
+        store.db = old_db;
+        if moved_dir && was_enabled {
+            let _ = set_link(&store.db, &item, true);
+        }
+        return Err(e);
+    }
+    Ok(())
+}
+
+pub fn delete_trash(store: &mut Store, id: &str) -> Result<()> {
+    let index = store
+        .db
+        .trash
+        .iter()
+        .position(|v| v["id"] == id)
+        .ok_or("Không tìm thấy mục trong thùng rác")?;
+    let entry = store.db.trash[index].clone();
+    let trash_dir = PathBuf::from(
+        entry["trashFolder"]
+            .as_str()
+            .ok_or("Thiếu thư mục thùng rác")?,
+    );
+    let trash_root = PathBuf::from(&store.db.settings.data_path).join("Trash");
+    if trash_dir.exists() {
+        if !store::under(&trash_dir, &trash_root) {
+            return Err("Đường dẫn thùng rác không hợp lệ".into());
+        }
+        fs::remove_dir_all(&trash_dir).map_err(store::err)?;
+    }
+    store.db.trash.remove(index);
+    store.save()
+}
+
+pub fn empty_trash(store: &mut Store) -> Result<usize> {
+    let ids: Vec<String> = store
+        .db
+        .trash
+        .iter()
+        .filter_map(|v| v["id"].as_str().map(str::to_owned))
+        .collect();
+    let mut removed = 0usize;
+    for id in ids {
+        delete_trash(store, &id)?;
+        removed += 1;
+    }
+    Ok(removed)
 }
 
 pub fn trash(store: &mut Store, id: &str) -> Result<()> {

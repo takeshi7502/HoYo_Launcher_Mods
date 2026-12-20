@@ -2,62 +2,55 @@ import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
-    Activity,
-    Archive,
-    Box,
-    ChevronDown,
+    Bot,
+    Calculator,
     CircleHelp,
     Cpu,
     Database,
     FolderClosed,
     Gamepad2,
     Home,
-    Layers,
+    Keyboard,
     LayoutGrid,
-    Library,
     Maximize2,
     Minus,
     Moon,
-    Package,
     Puzzle,
     Search,
     Settings2,
     Sparkles,
     Sun,
-    Swords,
     Trash2,
+    Upload,
     UserRound,
     Wrench,
     X,
-    Bot,
-    Keyboard,
-    Calculator,
-    ExternalLink,
     type LucideIcon,
 } from "lucide-react";
 import {
     blankSnapshot,
     blankStatus,
+    type Page,
+    type Settings,
     type Snapshot,
     type Status,
-    type Page,
 } from "./types";
 import { call, IconButton, Toast } from "./ui";
 import {
-    Dashboard,
-    LibraryPage,
     CollectionsPage,
-    TrashPage,
+    Dashboard,
     FixPage,
+    LibraryPage,
     SettingsPage,
+    TrashPage,
 } from "./pages";
 import {
-    MacroPage,
-    StarLuxePage,
     HoYoLabPage,
-    ResourcePage,
     Live2DPage,
+    MacroPage,
     PluginsPage,
+    ResourcePage,
+    StarLuxePage,
     SystemPage,
 } from "./utility-pages";
 import "./styles.css";
@@ -103,6 +96,7 @@ const nav: {
 ];
 const isLibrary = (p: Page) =>
     ["library", "characters", "weapons", "effects", "unsorted"].includes(p);
+
 export type AppContext = {
     data: Snapshot;
     status: Status;
@@ -119,11 +113,18 @@ export type AppContext = {
         args?: Record<string, unknown>,
         message?: string,
     ) => Promise<void>;
+    savePrefs: (prefs: Partial<Settings>, message?: string) => Promise<void>;
     setData: (data: Snapshot) => void;
     notify: (message: string, error?: boolean) => void;
-    setTheme: () => void;
+    setTheme: (nextDark?: boolean) => void;
     search: string;
     setSearch: (s: string) => void;
+    droppedPaths: string[];
+    clearDroppedPaths: () => void;
+    previewBg: string | null;
+    setPreviewBg: (path: string | null) => void;
+    previewOpacity: number | null;
+    setPreviewOpacity: (value: number | null) => void;
 };
 
 function App() {
@@ -139,9 +140,17 @@ function App() {
     const [dark, setDark] = useState(
         localStorage.getItem("hoyo-theme") !== "light",
     );
-    const [sidebar, setSidebar] = useState(true);
+    const [sidebar, setSidebar] = useState(
+        localStorage.getItem("hoyo-sidebar") !== "collapsed",
+    );
+    const [dragging, setDragging] = useState(false);
+    const [droppedPaths, setDroppedPaths] = useState<string[]>([]);
+    const [previewBg, setPreviewBg] = useState<string | null>(null);
+    const [previewOpacity, setPreviewOpacity] = useState<number | null>(null);
+    const [bgUrl, setBgUrl] = useState("");
     const content = useRef<HTMLDivElement>(null);
     const timer = useRef<number | undefined>(undefined);
+
     const notify = (message: string, error = false) => {
         setToast({ message, error });
         window.clearTimeout(timer.current);
@@ -150,10 +159,19 @@ function App() {
             error ? 9000 : 4500,
         );
     };
+
+    const applySnapshot = (snapshot: Snapshot) => {
+        setData(snapshot);
+        if (snapshot.settings.theme === "light" || snapshot.settings.theme === "dark") {
+            setDark(snapshot.settings.theme !== "light");
+        }
+        setSidebar(!snapshot.settings.sidebarCollapsed);
+    };
+
     useEffect(() => {
         call<Snapshot>("snapshot")
             .then((snapshot) => {
-                setData(snapshot);
+                applySnapshot(snapshot);
                 if (snapshot.startupWarning) notify(snapshot.startupWarning, true);
             })
             .catch((e) => notify(String(e), true));
@@ -165,15 +183,74 @@ function App() {
         const t = window.setInterval(refresh, 2500);
         return () => window.clearInterval(t);
     }, []);
+
+    useEffect(() => {
+        let unlisten: (() => void) | undefined;
+        getCurrentWindow()
+            .onDragDropEvent((event) => {
+                const payload = event.payload;
+                if (payload.type === "enter" || payload.type === "over") {
+                    setDragging(true);
+                } else if (payload.type === "leave") {
+                    setDragging(false);
+                } else if (payload.type === "drop") {
+                    setDragging(false);
+                    const paths = payload.paths?.filter(Boolean) || [];
+                    if (paths.length) {
+                        setDroppedPaths((old) => [...new Set([...old, ...paths])]);
+                        setPage((cur) => (isLibrary(cur) ? cur : "library"));
+                    }
+                }
+            })
+            .then((fn) => {
+                unlisten = fn;
+            })
+            .catch(() => {});
+        return () => {
+            if (unlisten) unlisten();
+        };
+    }, []);
+
     useEffect(() => {
         document.documentElement.dataset.theme = dark ? "dark" : "light";
         localStorage.setItem("hoyo-theme", dark ? "dark" : "light");
     }, [dark]);
+
+    useEffect(() => {
+        localStorage.setItem("hoyo-sidebar", sidebar ? "expanded" : "collapsed");
+    }, [sidebar]);
+
+    const activeBgPath =
+        previewBg !== null ? previewBg : data.settings.backgroundImage || "";
+    const activeOpacity =
+        previewOpacity !== null
+            ? previewOpacity
+            : data.settings.backgroundOpacity || 0.82;
+
+    useEffect(() => {
+        let active = true;
+        if (!activeBgPath) {
+            setBgUrl("");
+            return;
+        }
+        call<string>("image_data", { path: activeBgPath })
+            .then((url) => {
+                if (active) setBgUrl(url);
+            })
+            .catch(() => {
+                if (active) setBgUrl("");
+            });
+        return () => {
+            active = false;
+        };
+    }, [activeBgPath]);
+
     function go(destination: Page) {
         setPage(destination);
         setSearch("");
         content.current?.scrollTo(0, 0);
     }
+
     async function run<T>(
         command: string,
         args: Record<string, unknown> = {},
@@ -191,18 +268,46 @@ function App() {
             setBusy(false);
         }
     }
+
     async function mutate(
         command: string,
         args: Record<string, unknown> = {},
         message?: string,
     ) {
         const result = await run<Snapshot>(command, args, message);
-        if (result) setData(result);
+        if (result) applySnapshot(result);
         else
             call<Snapshot>("snapshot")
-                .then(setData)
+                .then(applySnapshot)
                 .catch(() => {});
     }
+
+    async function savePrefs(prefs: Partial<Settings>, message?: string) {
+        setData((old) => ({
+            ...old,
+            settings: { ...old.settings, ...prefs },
+        }));
+        try {
+            const result = await call<Snapshot>("save_ui_prefs", { prefs });
+            if (result) setData(result);
+            if (message) notify(message);
+        } catch (e) {
+            notify(String(e), true);
+        }
+    }
+
+    function setTheme(nextDark?: boolean) {
+        const value = nextDark ?? !dark;
+        setDark(value);
+        void savePrefs({ theme: value ? "dark" : "light" });
+    }
+
+    function toggleSidebar() {
+        const next = !sidebar;
+        setSidebar(next);
+        void savePrefs({ sidebarCollapsed: !next });
+    }
+
     const ctx: AppContext = {
         data,
         status,
@@ -211,12 +316,20 @@ function App() {
         go,
         run,
         mutate,
-        setData,
+        savePrefs,
+        setData: applySnapshot,
         notify,
-        setTheme: () => setDark((v) => !v),
+        setTheme,
         search,
         setSearch,
+        droppedPaths,
+        clearDroppedPaths: () => setDroppedPaths([]),
+        previewBg,
+        setPreviewBg,
+        previewOpacity,
+        setPreviewOpacity,
     };
+
     const title =
         nav
             .flatMap((g) => g.items)
@@ -225,6 +338,7 @@ function App() {
     const win = () => getCurrentWindow();
     const windowAction = (action: () => Promise<unknown>) =>
         action().catch(() => {});
+
     let body;
     if (isLibrary(page)) body = <LibraryPage ctx={ctx} page={page} />;
     else
@@ -272,8 +386,23 @@ function App() {
                 body = <SystemPage ctx={ctx} />;
                 break;
         }
+
+    const shellStyle = bgUrl
+        ? ({
+              "--surface-alpha": String(Math.min(1, Math.max(0.2, activeOpacity))),
+          } as React.CSSProperties)
+        : undefined;
+
     return (
-        <div className={`app-shell ${sidebar ? "" : "collapsed"}`}>
+        <div
+            className={`app-shell ${sidebar ? "" : "collapsed"} ${bgUrl ? "has-wallpaper" : ""}`}
+            style={shellStyle}
+        >
+            {bgUrl && (
+                <div className="app-wallpaper" aria-hidden="true">
+                    <img src={bgUrl} alt="" />
+                </div>
+            )}
             <aside className="sidebar">
                 <div className="brand" data-tauri-drag-region>
                     <img src="/app-icon.png" alt="" />
@@ -285,7 +414,7 @@ function App() {
                         title="Thu gọn thanh điều hướng"
                         aria-label="Thu gọn thanh điều hướng"
                         className="sidebar-collapse"
-                        onClick={() => setSidebar((v) => !v)}
+                        onClick={toggleSidebar}
                     >
                         <LayoutGrid size={15} />
                     </button>
@@ -301,7 +430,7 @@ function App() {
                                     className={`nav-item ${id === page || (id === "library" && isLibrary(page)) ? "selected" : ""}`}
                                     onClick={() => go(id)}
                                 >
-                                    <Icon size={18} strokeWidth={1.8} />
+                                    <Icon size={17} strokeWidth={1.8} />
                                     <span>{label}</span>
                                     {id === "trash" &&
                                         data.trash.length > 0 && (
@@ -315,7 +444,7 @@ function App() {
                 <div className="sidebar-bottom">
                     <div className="version-mark">
                         <span className="version-icon">
-                            <Gamepad2 size={17} />
+                            <Gamepad2 size={16} />
                         </span>
                         <div>
                             <strong>Genshin Impact</strong>
@@ -345,7 +474,7 @@ function App() {
                             setPage("library");
                         }}
                     >
-                        <Search size={17} />
+                        <Search size={16} />
                         <input
                             aria-label="Tìm kiếm mod"
                             placeholder="Tìm kiếm mod..."
@@ -361,7 +490,7 @@ function App() {
                         <IconButton
                             icon={dark ? Sun : Moon}
                             title={dark ? "Giao diện sáng" : "Giao diện tối"}
-                            onClick={ctx.setTheme}
+                            onClick={() => ctx.setTheme()}
                         />
                         <IconButton
                             icon={CircleHelp}
@@ -409,11 +538,20 @@ function App() {
                         {busy && (
                             <span className="loading-dot">Đang xử lý...</span>
                         )}
-                        <span>Rust · Tauri</span>
+                        <span>Kéo-thả ZIP/thư mục để nhập mod</span>
                         <span>v3.0.0</span>
                     </span>
                 </footer>
             </div>
+            {dragging && (
+                <div className="drag-overlay" aria-hidden="true">
+                    <div className="drag-overlay-card">
+                        <Upload size={34} />
+                        <strong>Thả vào đây để nhập mod</strong>
+                        <p>Hỗ trợ nhiều thư mục hoặc file ZIP cùng lúc</p>
+                    </div>
+                </div>
+            )}
             {toast && <Toast {...toast} onClose={() => setToast(null)} />}
         </div>
     );
